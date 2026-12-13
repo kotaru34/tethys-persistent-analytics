@@ -118,7 +118,7 @@ def compose(checkout,out):
     energy_patch(checkout,out)
     target=out/models;target.mkdir(parents=True,exist_ok=True)
     for f,s in patched.items():(target/f).write_text(s)
-    for f in ("analytics_table","usage_table","usage_queries","generation","capture_adapter","reset","reset_router","schema_guard"):
+    for f in ("analytics_table","usage_table","usage_queries","generation","capture_adapter","reset","reset_router","schema_guard","performance","performance_router"):
         shutil.copyfile(ROOT/"open_webui_extension"/(f+".py"),target/("tethys_"+f+".py"))
     chat=out/"backend/open_webui/utils/chat.py"
     s=chat.read_text()
@@ -130,13 +130,22 @@ def compose(checkout,out):
     s=main.read_text()
     anchor="app.include_router(tethys_energy_router, prefix='/api/v1/tethys-energy', tags=['tethys-energy'])"
     s=replace_once(s,anchor,anchor+"\nfrom open_webui.models.tethys_reset_router import router as tethys_reset_router\napp.include_router(tethys_reset_router, prefix='/api/v1/tethys-usage', tags=['tethys-usage'])")
+    s=replace_once(s,anchor,anchor+"\nfrom open_webui.models.tethys_performance_router import router as tethys_performance_router\napp.include_router(tethys_performance_router, prefix='/api/v1/tethys-performance', tags=['tethys-performance'])")
     s=replace_once(s,"async def lifespan(app: FastAPI):\n","async def lifespan(app: FastAPI):\n    from open_webui.models.tethys_schema_guard import require_schema\n    await require_schema()\n")
     compile(s,str(main),"exec");main.write_text(s)
     usage=out/"src/lib/components/chat/Settings/Usage.svelte"
     s=usage.read_text()
     s=replace_once(s,'<script lang="ts">','<script lang="ts">\n\timport UsageReset from \'$lib/components/tethys/UsageReset.svelte\';')
     s=replace_once(s,"<NativeEnergy />","<NativeEnergy />\n\t\t\t<UsageReset onReset={loadUsage} />")
+    s=replace_once(s,'<script lang="ts">','<script lang="ts">\n\timport NativePerformance from \'$lib/components/tethys/NativePerformance.svelte\';')
+    s=replace_once(s,"<NativeEnergy />","<NativeEnergy />\n\t\t\t<NativePerformance />")
     usage.write_text(s)
+    dashboard=out/"src/lib/components/admin/Analytics/Dashboard.svelte"
+    s=dashboard.read_text()
+    s=replace_once(s,'<script lang="ts">','<script lang="ts">\n\timport NativePerformance from \'$lib/components/tethys/NativePerformance.svelte\';')
+    s=replace_once(s,"<NativeEnergy admin={true} />","<NativeEnergy admin={true} />\n\t<NativePerformance admin={true} />")
+    dashboard.write_text(s)
+    shutil.copyfile(ROOT/"open_webui_extension/NativePerformance.svelte",out/"src/lib/components/tethys/NativePerformance.svelte")
     shutil.copyfile(ROOT/"open_webui_extension/UsageReset.svelte",out/"src/lib/components/tethys/UsageReset.svelte")
 
 if __name__=="__main__":
