@@ -21,12 +21,12 @@ class Request:
 def valid(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and isfinite(x) and x >= 0
 
-def measure(a, b, max_gap=10):
+def measure(a, b, max_gap=10, *, prefer_counter=True):
     """Return joules, method. Prefer advancing counter; otherwise integrate positive power. Never fill gaps."""
     dt = b.ts - a.ts
     if not 0 < dt <= max_gap:
         return None, "gap"
-    if valid(a.millijoules) and valid(b.millijoules) and b.millijoules > a.millijoules:
+    if prefer_counter and valid(a.millijoules) and valid(b.millijoules) and b.millijoules > a.millijoules:
         return (b.millijoules - a.millijoules) / 1000, "counter"
     # Some NVML implementations return a constant counter instead of NOT_SUPPORTED.
     # A non-advancing counter is not evidence of zero board energy.

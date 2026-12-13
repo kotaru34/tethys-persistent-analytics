@@ -66,4 +66,6 @@ class Ops(unittest.TestCase):
     def test_service_args(self):
         a=arguments({"TETHYS_GPU_UUID":"GPU-abcd","TETHYS_ADAPTIVE_IDLE":"true"})
         self.assertIn("--adaptive",a)
+        b=arguments({"TETHYS_GPU_UUID":"GPU-abcd","TETHYS_ENERGY_METHOD":"power"})
+        self.assertEqual(b[b.index("--method")+1],"power")
         with self.assertRaises(ValueError):arguments({"TETHYS_GPU_UUID":"bad"})

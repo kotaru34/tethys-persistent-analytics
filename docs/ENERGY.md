@@ -30,3 +30,5 @@ zero-energy records are retained, not retroactively estimated or rewritten.
 The fix only changes the host collector and diagnostics; no OWUI DB migration
 or container restart is required. Counter updates that are delayed or batched
 can make mixed source accounting approximate; inspect actual hardware output.
+
+For GPUs with a confirmed faulty or stalled counter, set TETHYS_ENERGY_METHOD=power in the collector's instance environment. This uses only power integration, including when a counter later jumps, avoiding double counting delayed counter updates. The default auto mode remains available for other GPUs. Restart only the collector; no schema or OWUI restart is needed.

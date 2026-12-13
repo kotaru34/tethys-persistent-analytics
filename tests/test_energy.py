@@ -13,6 +13,10 @@ class Energy(unittest.TestCase):
         self.assertEqual(measure(Sample(0,None,0),Sample(2,None,0)),(None,"gap"))
         self.assertEqual(measure(Sample(0,0,0),Sample(2,0,0)),(None,"gap"))
         self.assertEqual(measure(Sample(0,28,0),Sample(2,28,56000)),(56,"counter"))
+    def test_power_only_ignores_counter_jump(self):
+        a,b=Sample(0,28,14949),Sample(2,28,99999999)
+        self.assertEqual(measure(a,b,prefer_counter=False),(56,"trapezoid"))
+        self.assertEqual(measure(Sample(0,None,1),Sample(2,None,1001),prefer_counter=False),(None,"gap"))
     def test_single_user(self):
         a=allocate(0,10,1280,28,[Request("r","u",0,10)])
         self.assertEqual(a["idle_j"],280)

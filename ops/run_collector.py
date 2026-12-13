@@ -7,6 +7,7 @@ def arguments(env):
     if not re.fullmatch(r"GPU-[a-fA-F0-9-]+",gpu):raise ValueError("invalid GPU UUID")
     args=["collector","--db","/var/lib/tethys-energy/energy.db","--gpu",gpu,
           "--idle-w",env.get("TETHYS_IDLE_W","28"),"--interval",env.get("TETHYS_SAMPLE_SECONDS","2")]
+    args.extend(["--method",env.get("TETHYS_ENERGY_METHOD","auto")])
     adaptive=env.get("TETHYS_ADAPTIVE_IDLE","false").lower()
     if adaptive not in ("true","false"):raise ValueError("invalid adaptive idle setting")
     if adaptive=="true":args.append("--adaptive")
