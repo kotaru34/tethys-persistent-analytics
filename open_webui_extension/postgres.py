@@ -62,13 +62,13 @@ END $$""",
 LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
 BEGIN
  IF public.tethys_reset_allows(NEW.user_id,NEW.created_at) THEN
- INSERT INTO public.tethys_analytics_message AS old(id,chat_id,user_id,role,model_id,created_at,usage,meta,output)
+ INSERT INTO public.tethys_analytics_message AS retained(id,chat_id,user_id,role,model_id,created_at,usage,meta,output)
  VALUES(NEW.id,NEW.chat_id,NEW.user_id,NEW.role,NEW.model_id,NEW.created_at,
  public.tethys_safe_usage(NEW.usage::jsonb),public.tethys_safe_meta(NEW.meta::jsonb),
  public.tethys_safe_tools(NEW.output::jsonb,NEW.meta::jsonb))
- ON CONFLICT(id) DO UPDATE SET model_id=coalesce(excluded.model_id,old.model_id),
- usage=coalesce(excluded.usage,old.usage),meta=coalesce(excluded.meta,old.meta),
- output=CASE WHEN excluded.output::jsonb='[]'::jsonb THEN old.output ELSE excluded.output END;
+ ON CONFLICT(id) DO UPDATE SET model_id=coalesce(excluded.model_id,retained.model_id),
+ usage=coalesce(excluded.usage,retained.usage),meta=coalesce(excluded.meta,retained.meta),
+ output=CASE WHEN excluded.output::jsonb='[]'::jsonb THEN retained.output ELSE excluded.output END;
  END IF;
  RETURN NEW;
 END $$""",
