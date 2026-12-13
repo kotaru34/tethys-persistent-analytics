@@ -25,7 +25,7 @@ class Cutover(unittest.TestCase):
         activate(self.db);self.assertEqual(self.total(),135)
         self.db.execute("DELETE FROM chat");self.db.commit()
         self.assertEqual(self.total(),135)
-        self.assertEqual(self.db.execute("SELECT count(*) FROM tethys_analytics_chat WHERE internal=0").fetchone()[0],2)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tethys_analytics_chat_record WHERE internal=0").fetchone()[0],2)
     def test_new_chat_and_incomplete_event(self):
         activate(self.db)
         self.db.execute("INSERT INTO chat VALUES('new','u','{}','private')");self.db.commit()
@@ -33,10 +33,10 @@ class Cutover(unittest.TestCase):
         self.assertEqual(self.total(),10)
         self.event(5,"cancelled")
         self.assertEqual(self.total(),15)
-        self.assertEqual(self.db.execute("SELECT count(*) FROM tethys_analytics_chat WHERE internal=0").fetchone()[0],3)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tethys_analytics_chat_record WHERE internal=0").fetchone()[0],3)
     def test_projection_excludes_content(self):
         activate(self.db)
-        self.assertNotIn("title",[r[1] for r in self.db.execute("PRAGMA table_info(tethys_analytics_chat)")])
+        self.assertNotIn("title",[r[1] for r in self.db.execute("PRAGMA table_info(tethys_analytics_chat_record)")])
     def test_refuse_preexisting_events(self):
         from open_webui_extension.ledger import install
         install(self.db);self.event(20)
