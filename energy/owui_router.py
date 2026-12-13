@@ -1,6 +1,7 @@
 """Native authenticated energy endpoints. Board and account lists admin-only."""
 import asyncio,os
 from fastapi import APIRouter,Depends,HTTPException
+from pydantic import BaseModel
 from open_webui.utils.auth import get_verified_user,get_admin_user
 from open_webui.models.users import Users
 from . import store
@@ -32,3 +33,13 @@ async def list_accounts(user=Depends(get_admin_user)):
 @router.get("/admin")
 async def admin_report(start:str,end:str,tz:str="UTC",granularity:str="day",account:str|None=None,user=Depends(get_admin_user)):
     return await read(start,end,tz,granularity,account,account is None)
+
+class EnergyConfirm(BaseModel):
+    confirmation:str
+
+@router.post("/me/reset")
+async def reset_own(body:EnergyConfirm,user=Depends(get_verified_user)):
+    if body.confirmation!="RESET MY ENERGY":
+        raise HTTPException(400,"Explicit confirmation required")
+    await asyncio.to_thread(store.reset_account,path(),user.id)
+    return {"ok":True}

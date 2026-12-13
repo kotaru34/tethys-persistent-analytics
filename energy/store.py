@@ -170,3 +170,26 @@ def report(path,start,end,tz,granularity,user=None,board=False):
     return {"buckets":data,"total_kwh":sum(x["wh"] for x in data)/1000,
             "coverage_device_seconds":sum(x["covered_seconds"] for x in data),
             "mode":"board" if board else "account","timezone":tz}
+
+def reset_account(path,user):
+    """Erase personal attribution, never erase measured board energy.
+
+    Atomically transfer past attributed joules to unassigned; anonymize existing
+    spans so ongoing requests cannot recreate that account's previous history.
+    Newly registered requests remain measurable.
+    """
+    if not isinstance(user,str) or not user:raise ValueError("account required")
+    with connect(path,True) as db:
+        rows=db.execute("""SELECT a.gpu,a.minute,a.joules,m.gpu AS board_gpu
+            FROM energy_account_minute a LEFT JOIN energy_minute m
+            ON a.gpu=m.gpu AND a.minute=m.minute WHERE a.user_id=?""",(user,)).fetchall()
+        if any(row["board_gpu"] is None for row in rows):
+            raise RuntimeError("energy ledger inconsistent; reset refused")
+        db.execute("""UPDATE energy_minute SET unassigned=unassigned+
+          (SELECT a.joules FROM energy_account_minute a
+           WHERE a.user_id=? AND a.gpu=energy_minute.gpu AND a.minute=energy_minute.minute)
+          WHERE EXISTS (SELECT 1 FROM energy_account_minute a
+           WHERE a.user_id=? AND a.gpu=energy_minute.gpu AND a.minute=energy_minute.minute)""",(user,user))
+        db.execute("DELETE FROM energy_account_minute WHERE user_id=?",(user,))
+        db.execute("UPDATE energy_request SET user_id=NULL WHERE user_id=?",(user,))
+        return sum(row["joules"] for row in rows)

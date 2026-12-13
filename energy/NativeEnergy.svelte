@@ -12,6 +12,20 @@
     let unavailable=false;
     let error='';
     let generation=0;
+    let resetOpen=false,resetText='',resetBusy=false,resetError='';
+    async function resetEnergy(){
+        if(resetBusy||resetText!=='RESET MY ENERGY')return;
+        resetBusy=true;resetError='';
+        try{
+            const r=await fetch(WEBUI_API_BASE_URL+'/tethys-energy/me/reset',{
+                method:'POST',headers:{Authorization:'Bearer '+localStorage.token,'Content-Type':'application/json'},
+                body:JSON.stringify({confirmation:resetText})
+            });
+            if(!r.ok)throw new Error('Energy reset failed');
+            resetOpen=false;resetText='';await load();
+        }catch(e){resetError=String(e);}
+        finally{resetBusy=false;}
+    }
     const tz=Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const date=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
     const before=new Date();before.setDate(before.getDate()-29);
@@ -66,6 +80,22 @@
         <UsageChart data={buckets} metricLabel="Wh" granularity="daily"/>
         <p class="mt-2 text-xs text-base-500">Unobserved periods are not included. Concurrent requests share incremental energy; this is an estimate, not individual hardware metering.</p>
         {:else}<p class="my-3 text-xs text-base-500">No measured data for this period.</p>{/if}
+    {/if}
+    {#if !admin}
+        <div class="mt-4 text-xs">
+            <button class="text-base-500 hover:text-red-500" disabled={resetBusy} on:click={()=>resetOpen=!resetOpen}>Reset my GPU energy statistics</button>
+            {#if resetOpen}
+                <p class="my-2 text-base-500">Removes your historical request attribution. Physical GPU totals and other accounts remain unchanged. Current requests become unattributed; future requests are counted normally.</p>
+                <label>Type RESET MY ENERGY to confirm
+                    <input class="my-2 block w-full rounded-md bg-base-100 p-2 dark:bg-base-900" bind:value={resetText} disabled={resetBusy} autocomplete="off"/>
+                </label>
+                <div class="flex gap-2">
+                    <button class="rounded-md bg-red-600 px-3 py-1.5 text-white disabled:opacity-40" disabled={resetBusy||resetText!=='RESET MY ENERGY'} on:click={resetEnergy}>Reset energy</button>
+                    <button class="rounded-md px-3 py-1.5" disabled={resetBusy} on:click={()=>{resetOpen=false;resetText='';resetError='';}}>Cancel</button>
+                </div>
+            {/if}
+            {#if resetError}<p role="alert" class="mt-2 text-red-500">{resetError}</p>{/if}
+        </div>
     {/if}
 </section>
 {/if}

@@ -8,3 +8,12 @@ Concurrent requests split incremental energy equally within each overlap segment
 Store interval energy and account allocations in content-free independent tables; aggregate over UTC intervals into timezone-aware day/week/month buckets. Keep gap/coverage and counter-vs-sampled method visible. Per-account access uses authenticated principal; admin-only board and account selection. No raw chat content, credentials, or live telemetry in GitHub.
 Native UI target: Settings / Usage and Admin / Analytics (same theme and chart conventions as upstream). Explicit reset separate from chat deletion. Account deletion/privacy needs deliberate policy. PostgreSQL and SQLite support should be covered by CI. Never connect to the production database from CI.
 Source: NVIDIA NVML device queries: https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceQueries.html
+
+## Personal energy reset (CP06)
+The verified user may explicitly reset their own attribution via Settings/Usage
+by typing RESET MY ENERGY. The SQLite transaction transfers that user's
+historical joules into unassigned energy, removes their account rollups and
+anonymizes existing spans. The measured board total, idle, background and
+other users remain unchanged. Subsequent requests begin new accounting.
+Physical board history is not erased by this operation; usage reset remains
+a separate action. Backups are not altered.
