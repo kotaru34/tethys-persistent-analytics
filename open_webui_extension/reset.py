@@ -16,8 +16,12 @@ def guard(prefix="NEW"):
        (CASE WHEN {prefix}.created_at>10000000000 THEN {prefix}.created_at/1000.0
        ELSE coalesce({prefix}.created_at,0) END)<r.cutoff)"""
 
-def reset_statements():
+def reset_statements(dialect='sqlite'):
+    if dialect=='postgresql':
+        yield "SELECT pg_advisory_xact_lock(hashtextextended('tethys-usage:'||CAST(:user_id AS text),0))"
+    elif dialect!='sqlite':raise ValueError('unsupported dialect')
     yield """INSERT INTO tethys_analytics_reset(user_id,cutoff) VALUES (:user_id,:cutoff)
+      ON CONFLICT(user_id) DO UPDATE SET cutoff=max(cutoff,excluded.cutoff)""".replace("max(cutoff,", "greatest(tethys_analytics_reset.cutoff,") if dialect=="postgresql" else """INSERT INTO tethys_analytics_reset(user_id,cutoff) VALUES (:user_id,:cutoff)
       ON CONFLICT(user_id) DO UPDATE SET cutoff=max(cutoff,excluded.cutoff)"""
     for table in TABLES:
         yield f"DELETE FROM {table} WHERE user_id=:user_id"

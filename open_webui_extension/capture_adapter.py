@@ -41,7 +41,12 @@ async def persist(capture,status,temporary=()):
     try:
         with anyio.CancelScope(shield=True):
             async with get_async_db_context() as db:
-                await db.execute(text(START_SQL if status=="started" else FINISH_SQL),capture.record(status))
+                dialect=(await db.connection()).dialect.name
+                if dialect=="postgresql" and capture.user_id:
+                    await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('tethys-usage:'||CAST(:uid AS text),0))"),{"uid":capture.user_id})
+                sql=START_SQL if status=="started" else FINISH_SQL
+                if dialect=="postgresql":sql=sql.replace("usage=:usage","usage=CAST(:usage AS json)")
+                await db.execute(text(sql),capture.record(status))
                 if status=="started" and temporary:
                     await db.execute(text(TEMP_CHAT_SQL),temporary[0])
                     for record in temporary:await db.execute(text(TEMP_MSG_SQL),record)

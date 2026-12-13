@@ -18,10 +18,11 @@ async def reset_me(body:Confirm,user=Depends(get_verified_user)):
     cutoff=int(time.time())+1
     async with get_async_db_context() as db:
         try:
-            if (await db.connection()).dialect.name!="sqlite":
+            dialect=(await db.connection()).dialect.name
+            if dialect not in ("sqlite","postgresql"):
                 raise HTTPException(503,"Reset not supported for this database")
             # First write acquires SQLite writer lock; all changes commit together.
-            for stmt in reset_statements():
+            for stmt in reset_statements(dialect):
                 await db.execute(text(stmt),{"user_id":user.id,"cutoff":cutoff})
             await db.commit()
         except BaseException:
