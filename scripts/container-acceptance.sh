@@ -13,7 +13,7 @@ cleanup(){
   docker rm -f "$name" >/dev/null 2>&1 || true
   [[ -z "$provider" ]] || kill "$provider" 2>/dev/null || true
   if [[ "${1:-0}" != 0 ]]; then tail -n 100 "$work/container.log" || true; fi
-  rm -rf "$work"
+  sudo rm -rf -- "$work"
 }
 trap 'cleanup $?' EXIT
 mkdir "$work/data"

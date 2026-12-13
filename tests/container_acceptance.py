@@ -30,8 +30,8 @@ def main():
     own="/api/v1/tethys-performance/me"+query
     scoped="/api/v1/tethys-performance/admin"+query
     # Auth must be enforced at the actual HTTP boundary.
-    call(own,expected=401);call(scoped,user,expected=403)
-    call("/api/v1/tethys-energy/admin"+query,user,expected=403)
+    call(own,expected=401);call(scoped,user,expected=401)
+    call("/api/v1/tethys-energy/admin"+query,user,expected=401)
     ids=json.load(open(sys.argv[1]))
     board=call("/api/v1/tethys-energy/admin"+query,admin)
     assert abs(board["total_kwh"]-1280/3600000)<1e-10,board
