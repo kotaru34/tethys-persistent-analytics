@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/build-preview.yml'
       - 'scripts/build-preview.sh'
+      - 'scripts/container-acceptance.sh'
+      - 'tests/container_acceptance.py'
 permissions:
   contents: read
 jobs:
@@ -22,3 +24,5 @@ jobs:
         run: |
           docker run --rm --entrypoint python tethys-owui:ci -m compileall -q /app/backend/open_webui/models/tethys_schema_guard.py /app/backend/open_webui/tethys_energy
           docker run --rm --entrypoint python tethys-owui:ci -c 'import starlette, sqlalchemy, anyio; print("runtime dependencies available")'
+      - name: Live isolated OWUI acceptance
+        run: bash scripts/container-acceptance.sh "$RUNNER_TEMP/tethys-build" tethys-owui:ci
