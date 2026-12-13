@@ -1,5 +1,5 @@
 """Live HTTP smoke of the candidate, using disposable synthetic accounts only."""
-import json,urllib.request,urllib.error
+import json,urllib.request,urllib.error,sys
 from datetime import datetime,timezone
 BASE="http://127.0.0.1:18080"
 MODEL="tethys-ci-model"
@@ -32,6 +32,17 @@ def main():
     # Auth must be enforced at the actual HTTP boundary.
     call(own,expected=401);call(scoped,user,expected=403)
     call("/api/v1/tethys-energy/admin"+query,user,expected=403)
+    ids=json.load(open(sys.argv[1]))
+    board=call("/api/v1/tethys-energy/admin"+query,admin)
+    assert abs(board["total_kwh"]-1280/3600000)<1e-10,board
+    assert abs(board["buckets"][0]["idle_wh"]-280/3600)<1e-10,board
+    own_energy=call("/api/v1/tethys-energy/me"+query,user)
+    assert abs(own_energy["total_kwh"]-250/3600000)<1e-10,own_energy
+    assert "idle_wh" not in own_energy["buckets"][0],own_energy
+    admin_energy=call("/api/v1/tethys-energy/admin"+query+"&account="+ids["admin"],admin)
+    assert abs(admin_energy["total_kwh"]-750/3600000)<1e-10,admin_energy
+    # Extra account query parameters cannot override the authenticated /me scope.
+    assert call("/api/v1/tethys-energy/me"+query+"&account="+ids["admin"],user)==own_energy
     call("/api/v1/tethys-usage/me/reset",user,{"confirmation":"wrong"},expected=400)
     call("/api/models",admin);call("/api/models",user)
     complete(admin,False);complete(user,False);complete(user,True)
@@ -49,5 +60,6 @@ def main():
     assert call(own,user)["summary"]["requests"]==0
     assert call(own,admin)["summary"]["requests"]==1
     assert call("/api/v1/users/usage",user)["totals"]["lifetime_tokens"]==0
-    print("PASS: live auth scopes, provider capture, native lifetime totals, and isolated reset")
+    assert call("/api/v1/tethys-energy/me"+query,user)==own_energy
+    print("PASS: live auth scopes, provider capture, native lifetime totals, isolated reset and GPU attribution")
 if __name__=="__main__":main()

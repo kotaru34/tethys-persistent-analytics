@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="${1:?Usage: bash scripts/build-preview.sh NEW_WORK_DIRECTORY [LOCAL_IMAGE_TAG]}"
-tag="${2:-tethys-owui:0.14.0-cp04-preview}"
+tag="${2:-tethys-owui:0.14.0-cp05-preview}"
 upstream=f8e9e6cef585b4bb83029d717ac4bef47ddb2a28
 if [[ -e "$work" ]]; then echo "Work directory must not exist" >&2; exit 1; fi
 mkdir -p "$work"
