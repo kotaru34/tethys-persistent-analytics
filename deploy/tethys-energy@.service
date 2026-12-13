@@ -1,0 +1,28 @@
+[Unit]
+Description=Tethys independent GPU energy collector (%i)
+After=local-fs.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# Configure User/Group via a local drop-in to match the shared volume owner.
+User=tethys-energy
+Group=tethys-energy
+WorkingDirectory=/opt/tethys-analytics
+EnvironmentFile=/etc/tethys-analytics/%i.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/tethys-analytics/venv/bin/python -m ops.run_collector
+Restart=on-failure
+RestartSec=5
+UMask=0007
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# Do not use PrivateDevices: NVML needs the real NVIDIA device nodes.
+ReadWritePaths=/var/lib/tethys-energy
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
