@@ -22,13 +22,17 @@ def inspect(path,now=None,window=3600,stale=15):
                 coalesce(sum(counter),0) counter,coalesce(sum(sampled),0) sampled,
                 coalesce(sum(covered),0) covered FROM energy_minute WHERE gpu=? AND minute>=? AND minute<?""",(gpu,start,end)).fetchone()
             attributed=db.execute("SELECT coalesce(sum(joules),0) FROM energy_account_minute WHERE gpu=? AND minute>=? AND minute<?",(gpu,start,end)).fetchone()[0]
+            zero_coverage=db.execute("""SELECT coalesce(sum(covered),0) FROM energy_minute
+                WHERE gpu=? AND minute>=? AND minute<? AND total=0 AND covered>0""",(gpu,start,end)).fetchone()[0]
             total=row["total"];residual=total-row["idle"]-row["background"]-row["unassigned"]-attributed
             balanced=math.isclose(residual,0,abs_tol=max(1e-6,abs(total)*1e-9)) and math.isclose(total,row["counter"]+row["sampled"],rel_tol=1e-9,abs_tol=1e-6)
             devices.append({"gpu":gpu,"last_sample_age_s":round(age,3),"fresh":0<=age<=stale,
                "coverage_seconds":row["covered"],"window_seconds":window,"coverage_fraction":row["covered"]/window,
                "total_kwh":total/3600000,"counter_fraction":row["counter"]/total if total else None,
-               "balanced":balanced,"residual_j":residual})
-        return {"healthy":bool(devices) and all(d["fresh"] and d["balanced"] and 0<=d["coverage_fraction"]<=1.000001 for d in devices),"devices":devices,"window_end":end}
+               "balanced":balanced,"residual_j":residual,
+               "zero_energy_covered_seconds":zero_coverage,
+               "measurement_valid":row["covered"]==0 or total>0})
+        return {"healthy":bool(devices) and all(d["fresh"] and d["balanced"] and d["measurement_valid"] and 0<=d["coverage_fraction"]<=1.000001 for d in devices),"devices":devices,"window_end":end}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("database",type=Path)

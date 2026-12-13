@@ -17,3 +17,16 @@ anonymizes existing spans. The measured board total, idle, background and
 other users remain unchanged. Subsequent requests begin new accounting.
 Physical board history is not erased by this operation; usage reset remains
 a separate action. Backups are not altered.
+
+## CP08 stationary NVML counter correction
+A counter that returns the same integer at consecutive reads is not an
+advancing measurement. Prefer a positive counter delta; otherwise integrate
+positive endpoint power readings, or mark the interval missing if readings are
+unusable. A healthy/fresh collector and a balanced zero ledger are not proof
+of measurement. Health now flags covered windows with no measured energy and
+reports coverage in completely zero-energy buckets. The read-only
+ops.energy_probe shows raw NVML samples and aggregate ledger values. Historical
+zero-energy records are retained, not retroactively estimated or rewritten.
+The fix only changes the host collector and diagnostics; no OWUI DB migration
+or container restart is required. Counter updates that are delayed or batched
+can make mixed source accounting approximate; inspect actual hardware output.

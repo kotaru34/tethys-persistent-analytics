@@ -22,13 +22,15 @@ def valid(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and isfinite(x) and x >= 0
 
 def measure(a, b, max_gap=10):
-    """Return joules, method. Never extrapolate missing power or counter reset."""
+    """Return joules, method. Prefer advancing counter; otherwise integrate positive power. Never fill gaps."""
     dt = b.ts - a.ts
     if not 0 < dt <= max_gap:
         return None, "gap"
-    if valid(a.millijoules) and valid(b.millijoules) and b.millijoules >= a.millijoules:
+    if valid(a.millijoules) and valid(b.millijoules) and b.millijoules > a.millijoules:
         return (b.millijoules - a.millijoules) / 1000, "counter"
-    if valid(a.watts) and valid(b.watts):
+    # Some NVML implementations return a constant counter instead of NOT_SUPPORTED.
+    # A non-advancing counter is not evidence of zero board energy.
+    if valid(a.watts) and valid(b.watts) and a.watts + b.watts > 0:
         return (a.watts + b.watts) * dt / 2, "trapezoid"
     return None, "gap"
 

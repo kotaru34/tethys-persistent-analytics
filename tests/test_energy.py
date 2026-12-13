@@ -7,6 +7,12 @@ class Energy(unittest.TestCase):
         self.assertEqual(measure(Sample(0,80,9000),Sample(2,120,1000)),(200,"trapezoid"))
         self.assertEqual(measure(Sample(0,80),Sample(11,120)),(None,"gap"))
         self.assertEqual(measure(Sample(0,None),Sample(2,120)),(None,"gap"))
+    def test_stalled_counter_with_positive_power(self):
+        for counter in (0,123456789):
+            self.assertEqual(measure(Sample(0,27.75,counter),Sample(2,28.25,counter)),(56,"trapezoid"))
+        self.assertEqual(measure(Sample(0,None,0),Sample(2,None,0)),(None,"gap"))
+        self.assertEqual(measure(Sample(0,0,0),Sample(2,0,0)),(None,"gap"))
+        self.assertEqual(measure(Sample(0,28,0),Sample(2,28,56000)),(56,"counter"))
     def test_single_user(self):
         a=allocate(0,10,1280,28,[Request("r","u",0,10)])
         self.assertEqual(a["idle_j"],280)

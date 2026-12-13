@@ -54,6 +54,15 @@ class Ops(unittest.TestCase):
         a=inspect(p,now=65,window=60)
         self.assertTrue(a["healthy"]);self.assertEqual(a["devices"][0]["coverage_seconds"],2)
         self.assertFalse(inspect(p,now=100,window=60)["healthy"])
+    def test_zero_counter_false_health(self):
+        p=self.root/"energy.db";store.init(p)
+        store.record(p,"GPU-abcd",58,60,0,"counter",28)
+        a=inspect(p,now=65,window=60)
+        self.assertFalse(a["healthy"])
+        self.assertTrue(a["devices"][0]["fresh"])
+        self.assertTrue(a["devices"][0]["balanced"])
+        self.assertFalse(a["devices"][0]["measurement_valid"])
+        self.assertEqual(a["devices"][0]["zero_energy_covered_seconds"],2)
     def test_service_args(self):
         a=arguments({"TETHYS_GPU_UUID":"GPU-abcd","TETHYS_ADAPTIVE_IDLE":"true"})
         self.assertIn("--adaptive",a)
