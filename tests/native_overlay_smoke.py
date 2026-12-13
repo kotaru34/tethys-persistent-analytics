@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo,ZoneInfoNotFoundError
 from typing import Optional,Any
-from sqlalchemy import *
+from sqlalchemy import BigInteger, Boolean, Column, Float, Index, Integer, JSON, MetaData, Row, Table, Text, case, cast, delete, distinct, func, literal, or_, select
 from sqlalchemy.ext.asyncio import create_async_engine,async_sessionmaker,AsyncSession
 from open_webui_extension.cutover import activate
 from open_webui_extension.generation import Capture,WRITE_SQL
