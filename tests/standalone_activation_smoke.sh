@@ -8,7 +8,7 @@ name="tethys-standalone-ci-$RANDOM"
 old_tag="$name:old"
 cleanup(){
   docker ps -aq --filter "name=$name" | xargs -r docker rm -f >/dev/null 2>&1 || true
-  docker image rm "$old_tag" >/dev/null 2>&1 || true
+  docker image rm "$name:custom" "$old_tag" >/dev/null 2>&1 || true
   sudo rm -rf -- "$work"
 }
 trap cleanup EXIT
@@ -33,6 +33,12 @@ docker run -d --name "$name" --restart unless-stopped --network bridge \
   -v "$work/data:/app/backend/data" -e TEST_SECRET=fixture-only \
   --health-cmd 'true' --health-interval 1s --health-timeout 3s \
   --entrypoint python "$old_tag" -c 'import time;time.sleep(3600)'
+# Simulate a live customized static asset, preserve it in the source dir
+# from which OWUI copies assets at startup.
+docker exec "$name" sh -c 'printf "/* local fixture theme */" > /app/backend/open_webui/static/custom.css'
+local_tag="$name:custom"
+PYTHONPATH="$root" python -m ops.static_assets --container "$name" --base "$tag" --tag "$local_tag"
+tag="$local_tag"
 revision="$(docker image inspect "$tag" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
 sudo env PYTHONPATH="$root" python3 -m ops.docker_standalone preflight --container "$name"
 sudo env PYTHONPATH="$root" python3 -m ops.docker_standalone activate --container "$name" --image "$tag" --revision "$revision" \
@@ -47,6 +53,7 @@ def inspect(cid):
 old=inspect(record["old_id"]);new=inspect(record["name"])
 assert not old["State"]["Running"] and old["HostConfig"]["RestartPolicy"]["Name"]=="no"
 assert new["State"]["Running"] and new["Image"]==record["candidate_image"]
+assert subprocess.check_output(["docker","exec",record["name"],"cat","/app/build/static/custom.css"])==b"/* local fixture theme */"
 assert "TEST_SECRET=fixture-only" in new["Config"]["Env"]
 assert new["HostConfig"]["RestartPolicy"]["Name"]=="unless-stopped"
 with tarfile.open(p/"backup/owui-data.tar") as t:

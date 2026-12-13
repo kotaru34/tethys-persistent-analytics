@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import quote
 from .sqlite_maintenance import migrate,secure_new,sync,digest,write_manifest
 from .compose_activate import inspect,run,UPSTREAM
+from .static_assets import split_static,verify_assets
 DATA="/app/backend/data"
 ENERGY="/var/lib/tethys-energy"
 
@@ -35,7 +36,7 @@ def mounts(c):
 def env(c):
     return dict(x.split("=",1) for x in c["Config"].get("Env",[]) if "=" in x)
 
-def application_changes(changes):
+def application_changes(changes,roots=("/app",)):
     """Ignore only added CPython cache artifacts and changed ancestors of
     those artifacts. A source change, deletion or unknown file is retained.
     Directory C entries in Docker diff often reflect descendant changes."""
@@ -43,7 +44,7 @@ def application_changes(changes):
     for line in changes:
         action,sep,path=line.partition(" ")
         if not sep or action not in ("A","C","D"):continue
-        if not (path=="/app" or path.startswith("/app/")):continue
+        if not any(path==root or path.startswith(root+"/") for root in roots):continue
         if path==DATA or path.startswith(DATA+"/"):continue
         entries.append((action,path,line))
     cache=set()
@@ -83,13 +84,16 @@ def inventory(c,changes):
     if any((v.get("IPAMConfig") or {}) for v in networks.values()):problems.append("static network address requires review")
     if h.get("Links"):problems.append("legacy links require review")
     app_changes,cache_changes=application_changes(changes)
+    assets,app_changes=split_static(app_changes)
+    system_changes,system_cache=application_changes(changes,("/usr/local","/opt"))
     if app_changes:problems.append("application writable-layer changes require review")
+    if system_changes:problems.append("system writable-layer changes require review")
     return {"container":c["Name"].lstrip("/"),"image_id":c["Image"],
             "network_mode":mode,"networks":sorted(networks),"port_bindings":h.get("PortBindings") or {},
             "restart_policy":h.get("RestartPolicy"),"data_mount":data,
             "mount_destinations":sorted(mounts(c)),"app_layer_change_count":len(app_changes),
-            "app_layer_changes":app_changes[:100],"ignored_runtime_cache_count":len(cache_changes),
-            "system_layer_changes":[x for x in changes if x.startswith(("A /usr/local/","C /usr/local/","D /usr/local/","A /opt/","C /opt/","D /opt/"))][:30],
+            "app_layer_changes":app_changes[:100],"static_assets":assets,"ignored_runtime_cache_count":len(cache_changes)+len(system_cache),
+            "system_layer_changes":system_changes[:100],
             "problems":problems}
 
 def payload(old,old_image,candidate,energy_dir,models,usage_models):
@@ -169,9 +173,14 @@ def activate(name,image,revision,energy_dir,models,usage_models,backup_dir,timeo
         # the original. No new writer starts before successful migration.
         cid=create(staged,payload(old,previous,candidate,energy_dir,models,usage_models))
         verify_created(old,inspect("container",cid),energy_dir,candidate["Id"])
+        verify_assets(old["Id"],cid,report["static_assets"])
         run(["docker","stop",old["Id"]]);stopped=True
         if inspect("container",old["Id"])["State"]["Running"]:raise RuntimeError("old still running")
         run(["docker","update","--restart=no",old["Id"]])
+        # Recheck after stopping to close the preflight-to-stop asset race.
+        final=inventory({**old,"State":{"Running":True}},run(["docker","diff",old["Id"]],True).splitlines())
+        if final["problems"]:raise RuntimeError("new writable-layer changes after staging")
+        verify_assets(old["Id"],cid,final["static_assets"])
         archive_data(data,backup_dir/"owui-data.tar")
         migrate(data/"webui.db",backup_dir/"webui.db")
         run(["docker","rename",old["Id"],retained])

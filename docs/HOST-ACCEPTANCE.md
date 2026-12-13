@@ -60,3 +60,16 @@ runtime bytecode cache. The guard ignores recognized CPython .pyc entries
 under __pycache__ and their changed ancestors; actual source/frontend changes,
 deletions and unfamiliar cache files remain blockers. The preflight separately
 reports possible system-layer additions under /usr/local and /opt for review.
+
+## Local static asset preservation
+OWUI v0.14.0 regenerates its backend static directory from /app/build/static
+on startup. Known static files are checked by SHA-256 against the candidate
+source. Only differing approved files are copied to a private local image
+layer; the compiled frontend and Python backend stay unchanged. Use
+`python -m ops.static_assets --container open-webui --base BASE_TAG --tag LOCAL_TAG`
+after building the base candidate. No static assets are uploaded to GitHub.
+Activation compares the actual old served files and new source files both
+before and after stopping the old container. Unknown files, deleted files
+and real system-library changes still block activation. Preserve upstream
+license/branding requirements; this process retains existing local assets,
+not a new branding customization. Verify theme behavior in browser after boot.
