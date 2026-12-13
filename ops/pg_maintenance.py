@@ -20,15 +20,27 @@ def run(args):
     p=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=False)
     if p.returncode:raise RuntimeError(args[0]+" failed; inspect local PostgreSQL/client configuration privately")
 
+def require_client_major(name):
+    import psycopg
+    with psycopg.connect(dbname=name) as db:
+        major=db.info.server_version//10000
+    for cmd in ("pg_dump","pg_restore"):
+        output=subprocess.check_output([cmd,"--version"],text=True)
+        match=re.search(r"PostgreSQL\)\s+(\d+)",output)
+        if not match or int(match.group(1))!=major:
+            raise RuntimeError(f"{cmd} must match PostgreSQL server major {major}")
+    return major
+
 def backup(target):
     name=source_name();target=Path(target)
+    major=require_client_major(name)
     if manifest_file(target).exists():raise FileExistsError("manifest already exists")
     secure_new(target)
     try:
         run(["pg_dump","--no-password","--format=custom","--dbname="+name,"--file="+str(target)])
         run(["pg_restore","--list",str(target)])
         sync(target)
-        info={"kind":"postgresql-custom","source_database":name,"sha256":digest(target),
+        info={"kind":"postgresql-custom","source_database":name,"server_major":major,"sha256":digest(target),
               "bytes":target.stat().st_size,"created_at":int(time.time())}
         write_manifest(target,info)
         return {"format":1,**info}
@@ -49,6 +61,8 @@ def restore_test(path,scratch):
     import psycopg
     info=verify(path);scratch=database(scratch)
     if scratch in (source_name(),info["source_database"]):raise ValueError("scratch must differ from source")
+    if require_client_major(scratch)!=info.get('server_major'):
+        raise RuntimeError('archive and restore server major must match')
     with psycopg.connect(dbname=scratch) as db:
         with db.cursor() as c:
             c.execute("""SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace

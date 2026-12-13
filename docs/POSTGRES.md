@@ -24,3 +24,5 @@ and message counts must match. This does not verify external attachments or
 all possible PostgreSQL objects, and the operator must stop other writers.
 Never restore a historical archive over the live database. For existing
 installations, the backup contains the analytics tables as well.
+
+Use pg_dump and pg_restore of the same major version as the target server. The maintenance tool refuses mismatched clients and archives before migration.
