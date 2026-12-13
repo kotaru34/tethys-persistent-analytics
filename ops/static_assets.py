@@ -13,11 +13,14 @@ def split_static(changes):
     assets=[];other=[]
     for line in changes:
         action,_,path=line.partition(" ")
-        if action=="C" and path==STATIC:
-            continue
         if action in ("A","C") and path.startswith(STATIC+"/") and path[len(STATIC)+1:] in NAMES:
             assets.append(path[len(STATIC)+1:])
         else:other.append(line)
+    # Docker marks all existing parent directories C when a child changes.
+    # Only suppress these markers when a known asset actually exists in diff.
+    if assets:
+        other=[line for line in other if not (line.startswith("C ") and
+            (line[2:]==STATIC or STATIC.startswith(line[2:]+"/")))]
     return sorted(set(assets)),other
 
 def run(args):
@@ -66,7 +69,6 @@ def build(container,base,tag):
                 else:file.unlink()
             if changed:
                 # Fixed paths, no user-generated Dockerfile instructions.
-                (root/"Dockerfile").write_text("FROM "+candidate["Id"]+"\nCOPY assets/ /app/build/static/\n")
                 # Docker FROM accepts a local tag, not a bare content ID reliably.
                 # Pin the base by a temporary local tag and verify before build.
                 temporary="tethys-static-base:"+candidate["Id"].split(":")[-1]

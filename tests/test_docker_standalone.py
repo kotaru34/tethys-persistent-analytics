@@ -32,11 +32,12 @@ class Standalone(unittest.TestCase):
         self.assertTrue(inventory(a,["C /app/backend/open_webui/socket"])["problems"])
     def test_static_and_system_cache(self):
         a=fixture()
-        r=inventory(a,["C /app/backend/open_webui/static","C /app/backend/open_webui/static/custom.css",
+        r=inventory(a,["C /app/backend/open_webui","C /app/backend/open_webui/static","C /app/backend/open_webui/static/custom.css",
                       "C /usr/local/lib","A /usr/local/lib/__pycache__","A /usr/local/lib/__pycache__/x.cpython-312.pyc"])
         self.assertEqual(r["problems"],[])
         self.assertEqual(r["static_assets"],["custom.css"])
         self.assertEqual(r["system_layer_changes"],[])
+        self.assertTrue(inventory(a,["C /app/backend/open_webui/static"])["problems"])
         for edit in ["A /app/backend/open_webui/static/unknown.js","D /app/backend/open_webui/static/custom.css","C /usr/local/lib/python.py"]:
             self.assertTrue(inventory(a,[edit])["problems"])
     def test_payload_and_mount_guard(self):
