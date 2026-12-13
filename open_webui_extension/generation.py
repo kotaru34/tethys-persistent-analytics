@@ -15,6 +15,12 @@ ALIASES={
     'total_duration':('total_duration',),
     'predicted_ms':('predicted_ms',),
     'prompt_ms':('prompt_ms',),
+    'prompt_per_second':('prompt_per_second',),
+    'predicted_per_second':('predicted_per_second',),
+    'prompt_n':('prompt_n',),
+    'predicted_n':('predicted_n',),
+    'draft_n':('draft_n',),
+    'draft_n_accepted':('draft_n_accepted',),
 }
 
 def number(v):
@@ -30,7 +36,7 @@ def clean_usage(raw):
             if n is not None:
                 if 'tokens' in key and int(n)!=n:continue
                 result[key]=int(n) if 'tokens' in key else n;break
-    for group,key in [('prompt_tokens_details','cached_tokens'),('completion_tokens_details','reasoning_tokens')]:
+    for group,key in [('prompt_tokens_details','cached_tokens'),('completion_tokens_details','reasoning_tokens'),('input_tokens_details','cached_tokens'),('output_tokens_details','reasoning_tokens')]:
         details=raw.get(group)
         n=number(details.get(key)) if isinstance(details,dict) else None
         if n is not None and int(n)==n:result[key]=int(n)
@@ -49,7 +55,7 @@ class Capture:
         selected=response.get('selected_model_id')
         if isinstance(selected,str) and len(selected)<=512:self.model_id=selected
         if response.get('error'):self.saw_error=True
-        for key in ('usage','timings'):
+        for key in ('timings','usage'):
             self.usage.update(clean_usage(response.get(key)))
         choices=response.get('choices')
         if not isinstance(choices,list):return

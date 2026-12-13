@@ -3,6 +3,7 @@ import asyncio
 import functools
 import hashlib
 import logging
+import os
 import json
 import anyio
 from sqlalchemy import text
@@ -48,6 +49,18 @@ async def persist(capture,status,temporary=()):
     except Exception:
         log.exception("Tethys analytics event write failed")
 
+def usage_request(form_data):
+    # Explicit model allowlist. Do not send unsupported options to other providers.
+    try:
+        models=json.loads(os.environ.get("TETHYS_INCLUDE_USAGE_MODELS","[]"))
+    except ValueError:
+        return form_data
+    if not isinstance(models,list) or form_data.get("model") not in models or form_data.get("stream") is not True:
+        return form_data
+    opts=form_data.get("stream_options")
+    if opts is not None and not isinstance(opts,dict):return form_data
+    return {**form_data,"stream_options":{**(opts or {}),"include_usage":True}}
+
 def capture_completion(fn):
     @functools.wraps(fn)
     async def wrapped(request,form_data,user,*args,**kwargs):
@@ -56,7 +69,7 @@ def capture_completion(fn):
         chat,records=temporary_records(capture.user_id,metadata,capture.model_id,capture.started_at)
         if chat:capture.chat_id=chat
         await persist(capture,"started",records if not capture.task else ())
-        try:response=await fn(request,form_data,user,*args,**kwargs)
+        try:response=await fn(request,usage_request(form_data),user,*args,**kwargs)
         except asyncio.CancelledError:
             await persist(capture,"cancelled");raise
         except BaseException:
