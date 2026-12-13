@@ -98,3 +98,13 @@ WRITE_SQL='''INSERT INTO tethys_generation_event(event_id,user_id,model_id,chat_
  ON CONFLICT(event_id) DO UPDATE SET model_id=excluded.model_id,status=excluded.status,elapsed_ms=excluded.elapsed_ms,
  ttft_ms=excluded.ttft_ms,usage=excluded.usage
  WHERE tethys_generation_event.status='started' '''
+
+# Runtime lifecycle deliberately uses separate start/finalize statements.
+# A late finalize after an explicit reset cannot recreate a deleted event.
+START_SQL="""INSERT INTO tethys_generation_event(event_id,user_id,model_id,chat_id,task,started_at,status,elapsed_ms,ttft_ms,usage)
+ SELECT :event_id,:user_id,:model_id,:chat_id,:task,:started_at,'started',NULL,NULL,NULL
+ WHERE NOT EXISTS (SELECT 1 FROM tethys_analytics_reset r WHERE r.user_id=:user_id AND :started_at<r.cutoff)
+ ON CONFLICT(event_id) DO NOTHING"""
+FINISH_SQL="""UPDATE tethys_generation_event SET model_id=:model_id,status=:status,
+ elapsed_ms=:elapsed_ms,ttft_ms=:ttft_ms,usage=:usage
+ WHERE event_id=:event_id AND status='started'"""

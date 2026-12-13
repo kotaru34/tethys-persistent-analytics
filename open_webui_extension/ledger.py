@@ -55,6 +55,7 @@ def install(conn):
     if conn.in_transaction:
         raise RuntimeError('use a dedicated connection outside a transaction')
     from open_webui_extension.generation import EVENT_SCHEMA
+    from open_webui_extension.reset import RESET_SCHEMA, guard
     conn.execute('BEGIN IMMEDIATE')
     try:
         cols = {r[1] for r in conn.execute('PRAGMA table_info(chat_message)')}
@@ -71,6 +72,7 @@ def install(conn):
         for name, keys in [('user_date','user_id,created_at'),('model_date','model_id,created_at'),('chat','chat_id')]:
             conn.execute(f'CREATE INDEX IF NOT EXISTS tethys_analytics_{name} ON {TABLE} ({keys})')
         conn.execute(EVENT_SCHEMA)
+        conn.execute(RESET_SCHEMA)
         conn.execute('CREATE INDEX IF NOT EXISTS tethys_generation_user_date ON tethys_generation_event(user_id,started_at)')
         # Seed only once. Running the installer again must not resurrect a reset.
         if version is None:
@@ -81,7 +83,7 @@ def install(conn):
         for event in ('INSERT','UPDATE'):
             name=f'tethys_analytics_after_{event.lower()}'
             conn.execute(f'DROP TRIGGER IF EXISTS {name}')
-            conn.execute(f'''CREATE TRIGGER {name} AFTER {event} ON chat_message BEGIN
+            conn.execute(f'''CREATE TRIGGER {name} AFTER {event} ON chat_message WHEN {guard()} BEGIN
                 INSERT INTO {TABLE} ({','.join(FIELDS)}) VALUES ({projection('NEW')})
                 ON CONFLICT(id) DO UPDATE SET
                 model_id=coalesce(excluded.model_id,{TABLE}.model_id),

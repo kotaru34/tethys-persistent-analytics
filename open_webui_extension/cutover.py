@@ -7,6 +7,7 @@ provider calls). Missing provider counters remain missing, not estimated.
 import sqlite3
 import time
 from .ledger import install, TABLE
+from .reset import guard
 
 def activate(conn):
     if conn.in_transaction: raise RuntimeError("offline dedicated connection required")
@@ -14,7 +15,7 @@ def activate(conn):
     conn.execute("BEGIN IMMEDIATE")
     try:
         cols={r[1] for r in conn.execute("PRAGMA table_info(chat)")}
-        if not {"id","user_id","meta"}<=cols:
+        if not {"id","user_id","meta","created_at"}<=cols:
             raise RuntimeError("unexpected chat schema")
         conn.execute("""CREATE TABLE IF NOT EXISTS tethys_analytics_chat_record (
           id TEXT PRIMARY KEY NOT NULL, user_id TEXT, internal INTEGER NOT NULL
@@ -44,7 +45,7 @@ def activate(conn):
         for event in ("INSERT","UPDATE"):
             trigger="tethys_analytics_chat_record_"+event.lower()
             conn.execute(f"DROP TRIGGER IF EXISTS {trigger}")
-            conn.execute(f"""CREATE TRIGGER {trigger} AFTER {event} ON chat BEGIN
+            conn.execute(f"""CREATE TRIGGER {trigger} AFTER {event} ON chat WHEN {guard()} BEGIN
               INSERT INTO tethys_analytics_chat_record VALUES (NEW.id,NEW.user_id,
               CASE WHEN json_valid(NEW.meta) THEN coalesce(json_extract(NEW.meta,'$.internal')=1,0) ELSE 0 END)
               ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,internal=excluded.internal;

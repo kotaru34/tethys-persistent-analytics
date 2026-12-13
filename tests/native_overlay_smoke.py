@@ -52,11 +52,11 @@ async def smoke(root):
         now=int(time.time())
         with sqlite3.connect(path) as db:
             db.executescript("""PRAGMA foreign_keys=ON;
-              CREATE TABLE chat(id TEXT PRIMARY KEY,user_id TEXT,meta JSON,title TEXT);
+              CREATE TABLE chat(id TEXT PRIMARY KEY,user_id TEXT,meta JSON,title TEXT,created_at INTEGER);
               CREATE TABLE chat_message(id TEXT PRIMARY KEY,chat_id TEXT REFERENCES chat(id) ON DELETE CASCADE,
                 user_id TEXT,role TEXT,model_id TEXT,created_at INTEGER,usage JSON,meta JSON,output JSON);
               CREATE TABLE test_group_members(user_id TEXT,group_id TEXT);
-              INSERT INTO chat VALUES('c','u','{}','secret'),('empty','u','{}','empty'),('other','v','{}','other');
+              INSERT INTO chat VALUES('c','u','{}','secret',1700000000),('empty','u','{}','empty',1700000000),('other','v','{}','other',1700000000);
               INSERT INTO test_group_members VALUES('u','g');""")
             db.executemany("INSERT INTO chat_message VALUES(?,?,?,?,?,?,?,?,?)",[
                 ("m1","c","u","user",None,now-120,None,None,None),

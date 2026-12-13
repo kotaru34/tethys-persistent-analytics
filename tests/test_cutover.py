@@ -6,10 +6,10 @@ class Cutover(unittest.TestCase):
     def setUp(self):
         self.db=sqlite3.connect(":memory:")
         self.db.executescript("""PRAGMA foreign_keys=ON;
-          CREATE TABLE chat(id TEXT PRIMARY KEY,user_id TEXT,meta JSON,title TEXT);
+          CREATE TABLE chat(id TEXT PRIMARY KEY,user_id TEXT,meta JSON,title TEXT,created_at INTEGER);
           CREATE TABLE chat_message(id TEXT PRIMARY KEY,chat_id TEXT REFERENCES chat(id) ON DELETE CASCADE,
             user_id TEXT,role TEXT,model_id TEXT,created_at INTEGER,usage JSON,meta JSON,output JSON);
-          INSERT INTO chat VALUES('c','u','{}','secret title'),('empty','u','{}','empty'),('internal','u','{"internal":true}','hidden');
+          INSERT INTO chat VALUES('c','u','{}','secret title',1700000000),('empty','u','{}','empty',1700000000),('internal','u','{"internal":true}','hidden',1700000000);
           INSERT INTO chat_message VALUES('m','c','u','assistant','a',1700000000,'{"input_tokens":10,"output_tokens":5}',NULL,NULL);""")
     def tearDown(self):self.db.close()
     def total(self):
@@ -28,7 +28,7 @@ class Cutover(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT count(*) FROM tethys_analytics_chat_record WHERE internal=0").fetchone()[0],2)
     def test_new_chat_and_incomplete_event(self):
         activate(self.db)
-        self.db.execute("INSERT INTO chat VALUES('new','u','{}','private')");self.db.commit()
+        self.db.execute("INSERT INTO chat VALUES('new','u','{}','private',1700000001)");self.db.commit()
         self.event(20,"started")
         self.assertEqual(self.total(),10)
         self.event(5,"cancelled")
