@@ -118,7 +118,7 @@ def compose(checkout,out):
     energy_patch(checkout,out)
     target=out/models;target.mkdir(parents=True,exist_ok=True)
     for f,s in patched.items():(target/f).write_text(s)
-    for f in ("analytics_table","usage_table","usage_queries","generation","capture_adapter"):
+    for f in ("analytics_table","usage_table","usage_queries","generation","capture_adapter","reset","reset_router"):
         shutil.copyfile(ROOT/"open_webui_extension"/(f+".py"),target/("tethys_"+f+".py"))
     chat=out/"backend/open_webui/utils/chat.py"
     s=chat.read_text()
@@ -126,6 +126,17 @@ def compose(checkout,out):
         "from open_webui.models.tethys_capture_adapter import capture_completion\n\n"
         "@capture_completion\n@capture_energy\nasync def generate_chat_completion(")
     compile(s,str(chat),"exec");chat.write_text(s)
+    main=out/"backend/open_webui/main.py"
+    s=main.read_text()
+    anchor="app.include_router(tethys_energy_router, prefix='/api/v1/tethys-energy', tags=['tethys-energy'])"
+    s=replace_once(s,anchor,anchor+"\nfrom open_webui.models.tethys_reset_router import router as tethys_reset_router\napp.include_router(tethys_reset_router, prefix='/api/v1/tethys-usage', tags=['tethys-usage'])")
+    compile(s,str(main),"exec");main.write_text(s)
+    usage=out/"src/lib/components/chat/Settings/Usage.svelte"
+    s=usage.read_text()
+    s=replace_once(s,'<script lang="ts">','<script lang="ts">\n\timport UsageReset from \'$lib/components/tethys/UsageReset.svelte\';')
+    s=replace_once(s,"<NativeEnergy />","<NativeEnergy />\n\t\t\t<UsageReset onReset={loadUsage} />")
+    usage.write_text(s)
+    shutil.copyfile(ROOT/"open_webui_extension/UsageReset.svelte",out/"src/lib/components/tethys/UsageReset.svelte")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("checkout",type=Path);p.add_argument("output",type=Path)
