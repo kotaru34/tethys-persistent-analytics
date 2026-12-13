@@ -33,6 +33,10 @@ def main():
     call(own,expected=401);call(scoped,user,expected=401)
     call("/api/v1/tethys-energy/admin"+query,user,expected=401)
     ids=json.load(open(sys.argv[1]))
+    for endpoint in ("/api/v1/tethys-energy/admin/accounts","/api/v1/tethys-performance/admin/accounts"):
+        call(endpoint,user,expected=401)
+        assert set(ids.values()) <= {a["id"] for a in call(endpoint,admin)},endpoint
+    assert call(scoped+"&account="+ids["user"],admin)["summary"]["requests"]==0
     board=call("/api/v1/tethys-energy/admin"+query,admin)
     assert abs(board["total_kwh"]-1280/3600000)<1e-10,board
     assert abs(board["buckets"][0]["idle_wh"]-280/3600)<1e-10,board
@@ -54,6 +58,9 @@ def main():
     assert ur["metrics"]["reasoning_tokens"]["value"]==4,ur
     assert ur["complete_usage"]==2,ur
     assert call(scoped,admin)["summary"]["metrics"]["input_tokens"]["value"]==36
+    assert call(scoped+"&account="+ids["user"],admin)["summary"]==ur
+    assert call(scoped+"&account="+ids["admin"],admin)["summary"]==ar
+    assert call("/api/v1/tethys-energy/admin"+query+"&account="+ids["user"],admin)==own_energy
     u=call("/api/v1/users/usage",user)
     assert u["totals"]["lifetime_tokens"]==32,u
     call("/api/v1/tethys-usage/me/reset",user,{"confirmation":"RESET MY USAGE"})
@@ -68,5 +75,7 @@ def main():
     assert abs(after["total_kwh"]-board["total_kwh"])<1e-10
     assert abs(after["buckets"][0]["unassigned_wh"]-250/3600)<1e-10
     assert call("/api/v1/tethys-energy/admin"+query+"&account="+ids["admin"],admin)==admin_energy
-    print("PASS: live auth scopes, provider capture, native lifetime totals, isolated reset and GPU attribution/reset")
+    for endpoint in ("/api/v1/tethys-energy/admin/accounts","/api/v1/tethys-performance/admin/accounts"):
+        assert ids["user"] in {a["id"] for a in call(endpoint,admin)},endpoint
+    print("PASS: live auth scopes, all-account roster, per-user telemetry, isolated reset and GPU attribution/reset")
 if __name__=="__main__":main()

@@ -142,9 +142,11 @@ def compose(checkout,out):
     usage.write_text(s)
     dashboard=out/"src/lib/components/admin/Analytics/Dashboard.svelte"
     s=dashboard.read_text()
-    s=replace_once(s,'<script lang="ts">','<script lang="ts">\n\timport NativePerformance from \'$lib/components/tethys/NativePerformance.svelte\';')
-    s=replace_once(s,"<NativeEnergy admin={true} />","<NativeEnergy admin={true} />\n\t<NativePerformance admin={true} />")
+    s=replace_once(s,"import NativeEnergy from '$lib/components/tethys/NativeEnergy.svelte';","import NativeAccountAnalytics from '$lib/components/tethys/NativeAccountAnalytics.svelte';")
+    s=replace_once(s,"<NativeEnergy admin={true} />","<NativeAccountAnalytics />")
+    s=replace_once(s,"<option value={null}>{$i18n.t('All Users')}</option>","<option value={null}>All user groups</option>")
     dashboard.write_text(s)
+    shutil.copyfile(ROOT/"open_webui_extension/NativeAccountAnalytics.svelte",out/"src/lib/components/tethys/NativeAccountAnalytics.svelte")
     shutil.copyfile(ROOT/"open_webui_extension/NativePerformance.svelte",out/"src/lib/components/tethys/NativePerformance.svelte")
     shutil.copyfile(ROOT/"open_webui_extension/UsageReset.svelte",out/"src/lib/components/tethys/UsageReset.svelte")
 

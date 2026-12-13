@@ -22,8 +22,8 @@
         {key:'draft_n_accepted',label:'Accepted draft tokens',unit:'tokens'}
     ];
     let selectedMetric='decode_tps';
-    let selectedAccount='';
-    let accounts:{id:string;name:string}[]=[];
+    export let account='';
+    let mounted=false;
     let report:Report|null=null;
     let loading=false,error='';
     let serial=0;
@@ -40,16 +40,14 @@
         const id=++serial;loading=true;error='';
         try{
             const query=new URLSearchParams({start,end,tz});
-            if(admin&&selectedAccount)query.set('account',selectedAccount);
+            if(admin&&account)query.set('account',account);
             const next=await get((admin?'/admin':'/me')+'?'+query);
             if(id===serial)report=next;
         }catch(e){if(id===serial){report=null;error=String(e);}}
         finally{if(id===serial)loading=false;}
     }
-    onMount(async()=>{
-        if(admin){try{accounts=await get('/admin/accounts');}catch(e){error=String(e);}}
-        await load();
-    });
+    onMount(()=>{mounted=true;});
+    $: if(mounted){account;void load();}
     $: metric=metrics.find(m=>m.key===selectedMetric)??metrics[0];
     $: current=report?.summary.metrics[selectedMetric];
     $: buckets=(report?.days??[]).filter(d=>d.metrics[selectedMetric]?.value!=null).map(d=>({
@@ -60,12 +58,7 @@
 <section class="my-4 min-w-0 border-t border-base-200 pt-4 dark:border-base-800">
     <h3 class="text-sm font-medium">Inference telemetry</h3>
     <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        {#if admin}
-            <label>Account <select class="rounded-md bg-base-100 p-1 dark:bg-base-900" bind:value={selectedAccount} on:change={load}>
-                <option value="">All accounts</option>
-                {#each accounts as a}<option value={a.id}>{a.name}</option>{/each}
-            </select></label>
-        {/if}
+
         <label>From <input type="date" class="rounded-md bg-base-100 p-1 dark:bg-base-900" bind:value={start} on:change={load}/></label>
         <label>To <input type="date" class="rounded-md bg-base-100 p-1 dark:bg-base-900" bind:value={end} on:change={load}/></label>
         <select aria-label="Inference metric" class="rounded-md bg-base-100 p-1 dark:bg-base-900" bind:value={selectedMetric}>

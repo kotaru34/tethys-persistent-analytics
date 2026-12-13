@@ -32,3 +32,6 @@ or container restart is required. Counter updates that are delayed or batched
 can make mixed source accounting approximate; inspect actual hardware output.
 
 For GPUs with a confirmed faulty or stalled counter, set TETHYS_ENERGY_METHOD=power in the collector's instance environment. This uses only power integration, including when a counter later jumps, avoiding double counting delayed counter updates. The default auto mode remains available for other GPUs. Restart only the collector; no schema or OWUI restart is needed.
+
+## Per-user detailed analytics
+The admin detailed telemetry selector lists current OWUI accounts even before they have ledger entries, plus historical IDs retained by the individual ledgers. One selection scopes the energy and performance cards by stable user ID; native group filters remain separate. No migration or backfill is required. Zero attribution may mean missing measurement, reset history, or no attributable activity. Per-user energy excludes idle. Account rosters and cross-user queries remain admin-only.

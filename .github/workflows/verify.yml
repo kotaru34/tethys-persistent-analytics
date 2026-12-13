@@ -44,7 +44,7 @@ jobs:
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           import { compile } from 'svelte/compiler';
-          for (const path of ['src/lib/components/tethys/NativePerformance.svelte','src/lib/components/tethys/UsageReset.svelte','src/lib/components/tethys/NativeEnergy.svelte','src/lib/components/chat/Settings/Usage.svelte','src/lib/components/admin/Analytics/Dashboard.svelte']) {
+          for (const path of ['src/lib/components/tethys/NativeAccountAnalytics.svelte','src/lib/components/tethys/NativePerformance.svelte','src/lib/components/tethys/UsageReset.svelte','src/lib/components/tethys/NativeEnergy.svelte','src/lib/components/chat/Settings/Usage.svelte','src/lib/components/admin/Analytics/Dashboard.svelte']) {
             compile(fs.readFileSync(path,'utf8'),{filename:path,generate:'client'});
             console.log('compiled',path);
           }
