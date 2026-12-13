@@ -35,12 +35,22 @@ async def list_accounts(user=Depends(get_admin_user)):
 async def admin_report(start:str,end:str,tz:str="UTC",granularity:str="day",account:str|None=None,user=Depends(get_admin_user)):
     return await read(start,end,tz,granularity,account,account is None)
 
-class EnergyConfirm(BaseModel):
-    confirmation:str
+class TariffForm(BaseModel):
+    price_per_kwh:str
+    currency:str="EUR"
+
+@router.get("/admin/tariff")
+async def tariff(user=Depends(get_admin_user)):
+    return {"tariff":await asyncio.to_thread(store.get_tariff,path())}
+
+@router.post("/admin/tariff")
+async def update_tariff(body:TariffForm,user=Depends(get_admin_user)):
+    try:
+        value=await asyncio.to_thread(store.set_tariff,path(),body.price_per_kwh,body.currency)
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from None
+    return {"tariff":value}
 
 @router.post("/me/reset")
-async def reset_own(body:EnergyConfirm,user=Depends(get_verified_user)):
-    if body.confirmation!="RESET MY ENERGY":
-        raise HTTPException(400,"Explicit confirmation required")
-    await asyncio.to_thread(store.reset_account,path(),user.id)
-    return {"ok":True}
+async def reset_disabled(user=Depends(get_verified_user)):
+    raise HTTPException(403,"Energy history cannot be reset")

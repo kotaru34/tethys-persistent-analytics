@@ -10,6 +10,6 @@ Old conversations are not counted as newly created chats merely because they
 are edited; new messages in them can still count. Temporary message identities
 are hashed and deduplicated when IDs are available.
 Reset does not touch chat text, attachments, other users or physical GPU energy.
-Personal energy reset is separate; see ENERGY.md. The measured physical board total is preserved.
+Energy history cannot be reset through the web UI or API; see ENERGY.md.
 Existing backup files retain their original contents.
 Do not reset production until acceptance tests and explicit user action.

@@ -37,6 +37,7 @@ else
 fi
 echo "TETHYS_BUILDER=$builder"
 docker build -f "$dockerfile" --build-arg UID=0 --build-arg GID=0 --build-arg USE_SLIM=true --build-arg USE_CUDA=false --build-arg USE_OLLAMA=false \
+  --build-arg "BUILD_HASH=$revision" --build-arg BUILD_CHANNEL=tethys \
   --label "org.opencontainers.image.revision=$revision" \
   --label "org.tethys.openwebui.revision=$upstream" \
   -t "$tag" "$work/upstream"

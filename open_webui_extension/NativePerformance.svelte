@@ -74,9 +74,7 @@
             <div><div class="text-base-500 text-xs">Background</div><div class="text-lg tabular-nums">{format(report.summary.background_requests)}</div></div>
             <div><div class="text-base-500 text-xs">{metric.label}</div><div class="text-lg tabular-nums">{format(current?.value)} {metric.unit}</div></div>
         </div>
-        <p class="mb-2 text-xs text-base-500">Measured samples: {current?.samples??0}/{report.summary.requests}. Timing and speed are means across measured requests; token counters are sums.</p>
         {#if buckets.length}<UsageChart data={buckets} metricLabel={metric.unit} granularity="daily"/>
         {:else}<p class="my-3 text-xs text-base-500">No measured data for this metric and period.</p>{/if}
-        <p class="mt-2 text-xs text-base-500">Post-cutover requests only. Missing provider counters are not estimated. TTFT and end-to-end rate are observed by OWUI, not GPU kernel timings.</p>
     {/if}
 </section>

@@ -4,6 +4,8 @@ No chat foreign keys, no message bodies. Store UTC-minute rollups in joules.
 import os
 import sqlite3
 import time
+import re
+from decimal import Decimal, localcontext
 from pathlib import Path
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -30,6 +32,47 @@ CREATE INDEX IF NOT EXISTS energy_account_time ON energy_account_minute(user_id,
 CREATE INDEX IF NOT EXISTS energy_minute_time ON energy_minute(minute);
 """
 LEASE_SECONDS=30
+TARIFF_SCHEMA="""CREATE TABLE IF NOT EXISTS energy_tariff(
+ singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+ price_per_kwh TEXT NOT NULL, currency TEXT NOT NULL,
+ updated_at INTEGER NOT NULL);"""
+
+def validate_tariff(price, currency):
+    if not isinstance(price,str) or not re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,6})?",price):
+        raise ValueError("Invalid price per kWh")
+    rate=Decimal(price)
+    if not 0<=rate<=10000:
+        raise ValueError("Invalid price per kWh")
+    if currency not in ("EUR","USD","UAH","GBP","PLN","CZK","CHF","CAD","AUD","JPY","KZT"):
+        raise ValueError("Unsupported currency")
+    return format(rate,"f"),currency
+
+def _read_tariff(db):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='energy_tariff'").fetchone():
+        return None
+    row=db.execute("SELECT price_per_kwh,currency,updated_at FROM energy_tariff WHERE singleton=1").fetchone()
+    return dict(row) if row else None
+
+def get_tariff(path):
+    with connect(path) as db:
+        return _read_tariff(db)
+
+def set_tariff(path,price,currency):
+    price,currency=validate_tariff(price,currency)
+    with connect(path,True) as db:
+        db.execute(TARIFF_SCHEMA)
+        db.execute("""INSERT INTO energy_tariff VALUES(1,?,?,?)
+            ON CONFLICT(singleton) DO UPDATE SET price_per_kwh=excluded.price_per_kwh,
+            currency=excluded.currency,updated_at=excluded.updated_at""",(price,currency,int(time.time())))
+        return _read_tariff(db)
+
+def calculate_billing(total_kwh,tariff):
+    if tariff is None:return None
+    with localcontext() as ctx:
+        ctx.prec=32
+        amount=Decimal(str(total_kwh))*Decimal(tariff["price_per_kwh"])
+        return {**tariff,"amount":format(amount,"f"),"basis":"current_tariff"}
+
 
 @contextmanager
 def connect(path, write=False):
@@ -167,9 +210,11 @@ def report(path,start,end,tz,granularity,user=None,board=False):
             item.update({k:e[k] for k in ("idle_wh","background_wh","unassigned_wh","counter_wh","sampled_wh")})
             item["baseline_w"]=e["baseline_ws"]/e["covered_seconds"] if e["covered_seconds"] else None
         data.append(item)
-    return {"buckets":data,"total_kwh":sum(x["wh"] for x in data)/1000,
+    total_kwh=sum(x["wh"] for x in data)/1000
+    return {"buckets":data,"total_kwh":total_kwh,
             "coverage_device_seconds":sum(x["covered_seconds"] for x in data),
-            "mode":"board" if board else "account","timezone":tz}
+            "mode":"board" if board else "account","timezone":tz,
+            "billing":calculate_billing(total_kwh,get_tariff(path))}
 
 def reset_account(path,user):
     """Erase personal attribution, never erase measured board energy.

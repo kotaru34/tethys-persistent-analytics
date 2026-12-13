@@ -37,12 +37,24 @@ def main():
         call(endpoint,user,expected=401)
         assert set(ids.values()) <= {a["id"] for a in call(endpoint,admin)},endpoint
     assert call(scoped+"&account="+ids["user"],admin)["summary"]["requests"]==0
+    tariff="/api/v1/tethys-energy/admin/tariff"
+    call(tariff,expected=401);call(tariff,user,expected=401)
+    call(tariff,user,{"price_per_kwh":"0.30","currency":"EUR"},expected=401)
+    assert call(tariff,admin)["tariff"] is None
+    call(tariff,admin,{"price_per_kwh":"NaN","currency":"EUR"},expected=400)
+    call(tariff,admin,{"price_per_kwh":"-1","currency":"EUR"},expected=400)
+    call(tariff,admin,{"price_per_kwh":"0.30","currency":"XXX"},expected=400)
+    assert call(tariff,admin,{"price_per_kwh":"0.30","currency":"EUR"})["tariff"]["price_per_kwh"]=="0.30"
+    assert call(tariff,admin)["tariff"]["currency"]=="EUR"
     board=call("/api/v1/tethys-energy/admin"+query,admin)
     assert abs(board["total_kwh"]-1280/3600000)<1e-10,board
     assert abs(board["buckets"][0]["idle_wh"]-280/3600)<1e-10,board
     own_energy=call("/api/v1/tethys-energy/me"+query,user)
     assert abs(own_energy["total_kwh"]-250/3600000)<1e-10,own_energy
     assert "idle_wh" not in own_energy["buckets"][0],own_energy
+    assert abs(float(own_energy["billing"]["amount"])-250/3600000*0.30)<1e-12
+    assert own_energy["billing"]["currency"]=="EUR"
+    assert abs(float(board["billing"]["amount"])-1280/3600000*0.30)<1e-12
     admin_energy=call("/api/v1/tethys-energy/admin"+query+"&account="+ids["admin"],admin)
     assert abs(admin_energy["total_kwh"]-750/3600000)<1e-10,admin_energy
     # Extra account query parameters cannot override the authenticated /me scope.
@@ -68,14 +80,17 @@ def main():
     assert call(own,admin)["summary"]["requests"]==1
     assert call("/api/v1/users/usage",user)["totals"]["lifetime_tokens"]==0
     assert call("/api/v1/tethys-energy/me"+query,user)==own_energy
-    call("/api/v1/tethys-energy/me/reset",user,{"confirmation":"wrong"},expected=400)
-    call("/api/v1/tethys-energy/me/reset",user,{"confirmation":"RESET MY ENERGY"})
-    assert call("/api/v1/tethys-energy/me"+query,user)["total_kwh"]==0
-    after=call("/api/v1/tethys-energy/admin"+query,admin)
-    assert abs(after["total_kwh"]-board["total_kwh"])<1e-10
-    assert abs(after["buckets"][0]["unassigned_wh"]-250/3600)<1e-10
+    call("/api/v1/tethys-energy/me/reset",user,{"confirmation":"wrong"},expected=403)
+    call("/api/v1/tethys-energy/me/reset",user,{"confirmation":"RESET MY ENERGY"},expected=403)
+    call("/api/v1/tethys-energy/me/reset",admin,{"confirmation":"RESET MY ENERGY"},expected=403)
+    assert call("/api/v1/tethys-energy/me"+query,user)==own_energy
+    assert call("/api/v1/tethys-energy/admin"+query,admin)==board
     assert call("/api/v1/tethys-energy/admin"+query+"&account="+ids["admin"],admin)==admin_energy
+    call(tariff,admin,{"price_per_kwh":"0.60","currency":"EUR"})
+    repriced=call("/api/v1/tethys-energy/me"+query,user)
+    assert repriced["total_kwh"]==own_energy["total_kwh"]
+    assert abs(float(repriced["billing"]["amount"])-2*float(own_energy["billing"]["amount"]))<1e-12
     for endpoint in ("/api/v1/tethys-energy/admin/accounts","/api/v1/tethys-performance/admin/accounts"):
         assert ids["user"] in {a["id"] for a in call(endpoint,admin)},endpoint
-    print("PASS: live auth scopes, all-account roster, per-user telemetry, isolated reset and GPU attribution/reset")
+    print("PASS: live auth scopes, all-account roster, per-user telemetry, isolated usage reset, immutable web energy history and tariff")
 if __name__=="__main__":main()

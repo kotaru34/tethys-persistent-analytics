@@ -4,7 +4,12 @@
     import UsageChart from '$lib/components/admin/Analytics/UsageChart.svelte';
     export let admin = false;
     type Bucket = {date:string;wh:number;covered_seconds:number;idle_wh?:number;background_wh?:number;unassigned_wh?:number};
-    type Report = {buckets:Bucket[];total_kwh:number;coverage_device_seconds:number;mode:string};
+    type Billing = {price_per_kwh:string;currency:string;amount:string};
+    type Report = {buckets:Bucket[];total_kwh:number;coverage_device_seconds:number;mode:string;billing:Billing|null};
+    let price='', currency='EUR', tariffBusy=false, tariffError='', tariffLoaded=false;
+    const currencies=['EUR','USD','UAH','GBP','PLN','CZK','CHF','CAD','AUD','JPY','KZT'];
+    const money=(b:Billing)=>new Intl.NumberFormat(undefined,{style:'currency',currency:b.currency,
+        minimumFractionDigits:2,maximumFractionDigits:6}).format(Number(b.amount));
     let report:Report|null=null;
     export let account='';
     let mounted=false;
@@ -12,19 +17,28 @@
     let unavailable=false;
     let error='';
     let generation=0;
-    let resetOpen=false,resetText='',resetBusy=false,resetError='';
-    async function resetEnergy(){
-        if(resetBusy||resetText!=='RESET MY ENERGY')return;
-        resetBusy=true;resetError='';
+    async function loadTariff(){
         try{
-            const r=await fetch(WEBUI_API_BASE_URL+'/tethys-energy/me/reset',{
+            const data=await get('/admin/tariff');
+            price=data.tariff?.price_per_kwh??'';
+            currency=data.tariff?.currency??'EUR';
+            tariffLoaded=true;
+        }catch(e){tariffError='Could not load tariff';}
+    }
+    async function saveTariff(){
+        if(tariffBusy||!tariffLoaded||!price.trim())return;
+        tariffBusy=true;tariffError='';
+        try{
+            const response=await fetch(WEBUI_API_BASE_URL+'/tethys-energy/admin/tariff',{
                 method:'POST',headers:{Authorization:'Bearer '+localStorage.token,'Content-Type':'application/json'},
-                body:JSON.stringify({confirmation:resetText})
+                body:JSON.stringify({price_per_kwh:price.trim().replace(',','.'),currency})
             });
-            if(!r.ok)throw new Error('Energy reset failed');
-            resetOpen=false;resetText='';await load();
-        }catch(e){resetError=String(e);}
-        finally{resetBusy=false;}
+            if(!response.ok)throw new Error('Could not save tariff');
+            const data=await response.json();
+            price=data.tariff.price_per_kwh;currency=data.tariff.currency;
+            await load();
+        }catch(e){tariffError=String(e);}
+        finally{tariffBusy=false;}
     }
     const tz=Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const date=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -46,7 +60,7 @@
         }catch(e){if(id===generation){report=null;error=String(e);}}
         finally{if(id===generation)loading=false;}
     }
-    onMount(()=>{mounted=true;});
+    onMount(()=>{mounted=true;if(admin)void loadTariff();});
     $: if(mounted){account;void load();}
     $: buckets=(report?.buckets??[]).map(b=>({date:b.date,models:report?.mode==='board'?{
         'Idle':b.idle_wh??0,'User requests':Math.max(0,b.wh-(b.idle_wh??0)-(b.background_wh??0)-(b.unassigned_wh??0)),
@@ -64,32 +78,32 @@
             <option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option>
         </select>
     </div>
+    {#if admin}
+        <form class="mt-3 flex flex-wrap items-end gap-2 text-xs" on:submit|preventDefault={saveTariff}>
+            <label class="flex flex-col gap-1">Price per kWh
+                <input aria-label="Price per kWh" class="w-28 rounded-md bg-base-100 p-1.5 dark:bg-base-900" inputmode="decimal" placeholder="0.30" bind:value={price} disabled={tariffBusy||!tariffLoaded}/>
+            </label>
+            <label class="flex flex-col gap-1">Currency
+                <select bind:value={currency} disabled={tariffBusy||!tariffLoaded} class="rounded-md bg-base-100 p-1.5 dark:bg-base-900">
+                    {#each currencies as c}<option value={c}>{c}</option>{/each}
+                </select>
+            </label>
+            <button type="submit" class="rounded-md bg-base-1000 px-3 py-1.5 text-base-0 disabled:opacity-40 dark:bg-base-100 dark:text-base-1000" disabled={tariffBusy||!tariffLoaded||!price.trim()}>Save tariff</button>
+        </form>
+        {#if tariffError}<p role="alert" class="mt-2 text-xs text-red-500">{tariffError}</p>{/if}
+    {/if}
     {#if loading}<p class="my-3 text-xs text-base-500">Loading…</p>
     {:else if error}<p role="alert" class="my-3 text-xs text-base-500">{error}</p>
     {:else if report}
-        {#if buckets.length}
-        <div class="mt-3 text-2xl tabular-nums">{report.total_kwh.toLocaleString(undefined,{maximumFractionDigits:4})} kWh</div>
-        <p class="mb-3 text-xs text-base-500">{report.mode==='board'?'Measured board energy, including idle':'Estimated incremental request energy, excluding idle'} · {(report.coverage_device_seconds/3600).toFixed(2)} device-hours observed</p>
-        {#if report.mode==='account' && report.total_kwh===0}<p class="my-2 text-xs text-base-500">No attributed request energy in this period. Zero attribution does not prove zero GPU usage.</p>{/if}
-        <UsageChart data={buckets} metricLabel="Wh" granularity="daily"/>
-        <p class="mt-2 text-xs text-base-500">Unobserved periods are not included. Concurrent requests share incremental energy; this is an estimate, not individual hardware metering.</p>
-        {:else}<p class="my-3 text-xs text-base-500">No measured data for this period.</p>{/if}
-    {/if}
-    {#if !admin}
-        <div class="mt-4 text-xs">
-            <button class="text-base-500 hover:text-red-500" disabled={resetBusy} on:click={()=>resetOpen=!resetOpen}>Reset my GPU energy statistics</button>
-            {#if resetOpen}
-                <p class="my-2 text-base-500">Removes your historical request attribution. Physical GPU totals and other accounts remain unchanged. Current requests become unattributed; future requests are counted normally.</p>
-                <label>Type RESET MY ENERGY to confirm
-                    <input class="my-2 block w-full rounded-md bg-base-100 p-2 dark:bg-base-900" bind:value={resetText} disabled={resetBusy} autocomplete="off"/>
-                </label>
-                <div class="flex gap-2">
-                    <button class="rounded-md bg-red-600 px-3 py-1.5 text-white disabled:opacity-40" disabled={resetBusy||resetText!=='RESET MY ENERGY'} on:click={resetEnergy}>Reset energy</button>
-                    <button class="rounded-md px-3 py-1.5" disabled={resetBusy} on:click={()=>{resetOpen=false;resetText='';resetError='';}}>Cancel</button>
-                </div>
-            {/if}
-            {#if resetError}<p role="alert" class="mt-2 text-red-500">{resetError}</p>{/if}
+        <div class="my-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <div class="text-2xl tabular-nums">{report.total_kwh.toLocaleString(undefined,{maximumFractionDigits:4})} kWh</div>
+            {#if report.billing}
+                <div class="text-2xl tabular-nums" title={report.billing.price_per_kwh+' '+report.billing.currency+'/kWh · Current tariff'}>{money(report.billing)} <span class="text-xs text-base-500">Estimated cost</span></div>
+            {:else}<span class="text-xs text-base-500">Tariff not set</span>{/if}
         </div>
+        {#if buckets.length}
+            <UsageChart data={buckets} metricLabel="Wh" granularity="daily"/>
+        {:else}<p class="my-3 text-xs text-base-500">No measured data for this period.</p>{/if}
     {/if}
 </section>
 {/if}

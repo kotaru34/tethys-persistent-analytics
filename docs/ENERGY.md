@@ -9,14 +9,9 @@ Store interval energy and account allocations in content-free independent tables
 Native UI target: Settings / Usage and Admin / Analytics (same theme and chart conventions as upstream). Explicit reset separate from chat deletion. Account deletion/privacy needs deliberate policy. PostgreSQL and SQLite support should be covered by CI. Never connect to the production database from CI.
 Source: NVIDIA NVML device queries: https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceQueries.html
 
-## Personal energy reset (CP06)
-The verified user may explicitly reset their own attribution via Settings/Usage
-by typing RESET MY ENERGY. The SQLite transaction transfers that user's
-historical joules into unassigned energy, removes their account rollups and
-anonymizes existing spans. The measured board total, idle, background and
-other users remain unchanged. Subsequent requests begin new accounting.
-Physical board history is not erased by this operation; usage reset remains
-a separate action. Backups are not altered.
+## Energy history and tariff
+No web account can reset energy attribution. The legacy reset endpoint returns 403; the offline maintenance primitive is retained but is not exposed by the UI or API. Usage reset remains independent.
+An administrator sets a price per kWh and currency in Analytics. The tariff is stored in the existing energy ledger (one additive table created on first save, no destructive migration). All displayed costs are GPU energy for the selected date range multiplied by the current tariff, not invoices or payment balances. Changing the tariff reprices the displayed historical range without changing joules. User costs exclude idle/background/unassigned energy; board costs include them. Unset tariff returns null, not a fictional free rate. Historical measurement gaps are not reconstructed.
 
 ## CP08 stationary NVML counter correction
 A counter that returns the same integer at consecutive reads is not an
