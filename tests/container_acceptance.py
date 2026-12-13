@@ -61,5 +61,12 @@ def main():
     assert call(own,admin)["summary"]["requests"]==1
     assert call("/api/v1/users/usage",user)["totals"]["lifetime_tokens"]==0
     assert call("/api/v1/tethys-energy/me"+query,user)==own_energy
-    print("PASS: live auth scopes, provider capture, native lifetime totals, isolated reset and GPU attribution")
+    call("/api/v1/tethys-energy/me/reset",user,{"confirmation":"wrong"},expected=400)
+    call("/api/v1/tethys-energy/me/reset",user,{"confirmation":"RESET MY ENERGY"})
+    assert call("/api/v1/tethys-energy/me"+query,user)["total_kwh"]==0
+    after=call("/api/v1/tethys-energy/admin"+query,admin)
+    assert abs(after["total_kwh"]-board["total_kwh"])<1e-10
+    assert abs(after["buckets"][0]["unassigned_wh"]-250/3600)<1e-10
+    assert call("/api/v1/tethys-energy/admin"+query+"&account="+ids["admin"],admin)==admin_energy
+    print("PASS: live auth scopes, provider capture, native lifetime totals, isolated reset and GPU attribution/reset")
 if __name__=="__main__":main()

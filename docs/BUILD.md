@@ -8,7 +8,7 @@ any server. A later upgrade must explicitly review new upstream commits and
 adapt the hashes/anchors, run tests and build again; never auto-apply to unknown
 sources.
 
-The candidate refuses to start without the SQLite cutover and reset-safe
+The candidate refuses to start without the SQLite or PostgreSQL cutover and required retention
 triggers. For a fresh test database first initialize it using official OWUI
 v0.14.0, stop that instance, back up and apply the offline cutover; then run
 the candidate on that test volume. Do not mount production data into a CI
