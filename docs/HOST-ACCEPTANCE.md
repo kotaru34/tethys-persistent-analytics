@@ -54,3 +54,9 @@ deployment record. Both ingress and other writers must be isolated by the
 operator. On failure it does not restore an older DB or auto-start the old
 container. Existing analytics installations need an upgrade-specific procedure.
 Do not activate before the standalone Docker CI rehearsal passes.
+
+Docker's diff reports changed ancestor directories when Python writes its
+runtime bytecode cache. The guard ignores recognized CPython .pyc entries
+under __pycache__ and their changed ancestors; actual source/frontend changes,
+deletions and unfamiliar cache files remain blockers. The preflight separately
+reports possible system-layer additions under /usr/local and /opt for review.

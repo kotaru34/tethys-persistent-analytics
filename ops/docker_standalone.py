@@ -35,6 +35,35 @@ def mounts(c):
 def env(c):
     return dict(x.split("=",1) for x in c["Config"].get("Env",[]) if "=" in x)
 
+def application_changes(changes):
+    """Ignore only added CPython cache artifacts and changed ancestors of
+    those artifacts. A source change, deletion or unknown file is retained.
+    Directory C entries in Docker diff often reflect descendant changes."""
+    entries=[]
+    for line in changes:
+        action,sep,path=line.partition(" ")
+        if not sep or action not in ("A","C","D"):continue
+        if not (path=="/app" or path.startswith("/app/")):continue
+        if path==DATA or path.startswith(DATA+"/"):continue
+        entries.append((action,path,line))
+    cache=set()
+    for action,path,line in entries:
+        # Never ignore deleted cache files or arbitrary files in __pycache__.
+        if action in ("A","C") and re.search(r"/__pycache__/[^/]+\.cpython-\d+(?:\.opt-\d+)?\.pyc$",path):
+            cache.add(path)
+    for action,path,line in entries:
+        if action in ("A","C") and path.endswith("/__pycache__") and any(x.startswith(path+"/") for x in cache):
+            cache.add(path)
+    remaining=[];ignored=[]
+    for action,path,line in entries:
+        if path in cache and action in ("A","C"):
+            ignored.append(line)
+        elif action=="C" and (path in ("/app","/app/backend") or any(x.startswith(path+"/") for x in cache)):
+            ignored.append(line)
+        else:
+            remaining.append(line)
+    return remaining,ignored
+
 def inventory(c,changes):
     h=c["HostConfig"];e=env(c)
     data=mounts(c).get(DATA)
@@ -53,19 +82,15 @@ def inventory(c,changes):
     if len(networks)>1:problems.append("multiple networks require review")
     if any((v.get("IPAMConfig") or {}) for v in networks.values()):problems.append("static network address requires review")
     if h.get("Links"):problems.append("legacy links require review")
-    # Image-local modifications may include the user's theme or custom code.
-    # Do not silently drop changes to application/frontend files.
-    app_changes=[x for x in changes if x.startswith(("A /app/","C /app/","D /app/"))
-                 and not x.split(" ",1)[1].startswith(DATA+"/")
-                 and x.split(" ",1)[1]!=DATA]
-    # Docker diff marks parent directories C when children change.
-    app_changes=[x for x in app_changes if x not in ("C /app/backend","C /app")]
+    app_changes,cache_changes=application_changes(changes)
     if app_changes:problems.append("application writable-layer changes require review")
     return {"container":c["Name"].lstrip("/"),"image_id":c["Image"],
             "network_mode":mode,"networks":sorted(networks),"port_bindings":h.get("PortBindings") or {},
             "restart_policy":h.get("RestartPolicy"),"data_mount":data,
             "mount_destinations":sorted(mounts(c)),"app_layer_change_count":len(app_changes),
-            "app_layer_changes":app_changes[:30],"problems":problems}
+            "app_layer_changes":app_changes[:100],"ignored_runtime_cache_count":len(cache_changes),
+            "system_layer_changes":[x for x in changes if x.startswith(("A /usr/local/","C /usr/local/","D /usr/local/","A /opt/","C /opt/","D /opt/"))][:30],
+            "problems":problems}
 
 def payload(old,old_image,candidate,energy_dir,models,usage_models):
     cfg=copy.deepcopy(old["Config"]);h=copy.deepcopy(old["HostConfig"])

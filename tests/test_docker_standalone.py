@@ -14,6 +14,22 @@ class Standalone(unittest.TestCase):
         a=fixture();self.assertEqual(inventory(a,["C /app","C /app/backend","C "+DATA])["problems"],[])
         self.assertIn("application writable-layer changes require review",inventory(a,["A /app/build/custom.js"])["problems"])
         a["HostConfig"]["NetworkMode"]="custom";self.assertIn("custom network requires explicit review",inventory(a,[])["problems"])
+    def test_runtime_cache_filter(self):
+        a=fixture()
+        entries=["C /app/backend/open_webui","C /app/backend/open_webui/socket",
+                 "A /app/backend/open_webui/socket/__pycache__",
+                 "A /app/backend/open_webui/socket/__pycache__/main.cpython-312.pyc"]
+        r=inventory(a,entries)
+        self.assertEqual(r["problems"],[])
+        self.assertEqual(r["ignored_runtime_cache_count"],4)
+        for edit in ["C /app/backend/open_webui/socket/main.py",
+                     "A /app/build/custom.js",
+                     "A /app/backend/open_webui/socket/__pycache__/custom.js",
+                     "D /app/backend/open_webui/socket/__pycache__/main.cpython-312.pyc"]:
+            r=inventory(a,entries+[edit])
+            self.assertIn(edit,r["app_layer_changes"])
+            self.assertTrue(r["problems"])
+        self.assertTrue(inventory(a,["C /app/backend/open_webui/socket"])["problems"])
     def test_payload_and_mount_guard(self):
         a=fixture();p=payload(a,{"Config":{"Labels":{"source":"old"}}},{"Id":"sha256:new","Config":{"Labels":{"source":"new"}}},Path("/energy"),{"a":"GPU-abcd"},["a"])
         self.assertIn("SECRET=fixture",p["Env"])
