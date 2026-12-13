@@ -24,11 +24,12 @@ async def own(start:str,end:str,tz:str="UTC",granularity:str="day",user=Depends(
 
 @router.get("/admin/accounts")
 async def list_accounts(user=Depends(get_admin_user)):
-    result=[]
+    records = (await Users.get_users())["users"]
+    result = {record.id: {"id": record.id, "name": record.name or record.id} for record in records}
     for uid in await asyncio.to_thread(store.accounts,path()):
-        record=await Users.get_user_by_id(uid)
-        result.append({"id":uid,"name":record.name if record else "Historical account "+uid[:8]})
-    return result
+        if uid not in result:
+            result[uid] = {"id": uid, "name": "Historical account " + uid[:8]}
+    return sorted(result.values(), key=lambda row: (row["name"].casefold(), row["id"]))
 
 @router.get("/admin")
 async def admin_report(start:str,end:str,tz:str="UTC",granularity:str="day",account:str|None=None,user=Depends(get_admin_user)):

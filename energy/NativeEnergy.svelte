@@ -6,8 +6,8 @@
     type Bucket = {date:string;wh:number;covered_seconds:number;idle_wh?:number;background_wh?:number;unassigned_wh?:number};
     type Report = {buckets:Bucket[];total_kwh:number;coverage_device_seconds:number;mode:string};
     let report:Report|null=null;
-    let accounts:{id:string;name:string}[]=[];
-    let selected='';
+    export let account='';
+    let mounted=false;
     let loading=false;
     let unavailable=false;
     let error='';
@@ -40,16 +40,14 @@
         const id=++generation;loading=true;error='';
         try{
             const query=new URLSearchParams({start,end,tz,granularity});
-            if(admin&&selected)query.set('account',selected);
+            if(admin&&account)query.set('account',account);
             const next=await get((admin?'/admin':'/me')+'?'+query);
             if(id===generation)report=next;
         }catch(e){if(id===generation){report=null;error=String(e);}}
         finally{if(id===generation)loading=false;}
     }
-    onMount(async()=>{
-        if(admin){try{accounts=await get('/admin/accounts');}catch(e){if(!unavailable)error=String(e);}}
-        await load();
-    });
+    onMount(()=>{mounted=true;});
+    $: if(mounted){account;void load();}
     $: buckets=(report?.buckets??[]).map(b=>({date:b.date,models:report?.mode==='board'?{
         'Idle':b.idle_wh??0,'User requests':Math.max(0,b.wh-(b.idle_wh??0)-(b.background_wh??0)-(b.unassigned_wh??0)),
         'Background':b.background_wh??0,'Unassigned':b.unassigned_wh??0
@@ -59,12 +57,7 @@
 <section class="my-4 min-w-0 border-t border-base-200 pt-4 dark:border-base-800">
     <h3 class="text-sm font-medium">GPU energy</h3>
     <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        {#if admin}
-        <label>Account <select class="rounded-md bg-base-100 p-1 dark:bg-base-900" bind:value={selected} on:change={load}>
-            <option value="">All GPU consumption</option>
-            {#each accounts as a}<option value={a.id}>{a.name}</option>{/each}
-        </select></label>
-        {/if}
+
         <label>From <input type="date" class="rounded-md bg-base-100 p-1 dark:bg-base-900" bind:value={start} on:change={load}/></label>
         <label>To <input type="date" class="rounded-md bg-base-100 p-1 dark:bg-base-900" bind:value={end} on:change={load}/></label>
         <select aria-label="Aggregation" class="rounded-md bg-base-100 p-1 dark:bg-base-900" bind:value={granularity} on:change={load}>
@@ -77,6 +70,7 @@
         {#if buckets.length}
         <div class="mt-3 text-2xl tabular-nums">{report.total_kwh.toLocaleString(undefined,{maximumFractionDigits:4})} kWh</div>
         <p class="mb-3 text-xs text-base-500">{report.mode==='board'?'Measured board energy, including idle':'Estimated incremental request energy, excluding idle'} · {(report.coverage_device_seconds/3600).toFixed(2)} device-hours observed</p>
+        {#if report.mode==='account' && report.total_kwh===0}<p class="my-2 text-xs text-base-500">No attributed request energy in this period. Zero attribution does not prove zero GPU usage.</p>{/if}
         <UsageChart data={buckets} metricLabel="Wh" granularity="daily"/>
         <p class="mt-2 text-xs text-base-500">Unobserved periods are not included. Concurrent requests share incremental energy; this is an estimate, not individual hardware metering.</p>
         {:else}<p class="my-3 text-xs text-base-500">No measured data for this period.</p>{/if}

@@ -39,8 +39,9 @@ async def admin(start:str,end:str,tz:str="UTC",account:str|None=None,model:str|N
 async def accounts(user=Depends(get_admin_user)):
     async with get_async_db_context() as db:
         ids=(await db.execute(text("SELECT DISTINCT user_id FROM tethys_generation_event WHERE user_id IS NOT NULL ORDER BY user_id"))).scalars().all()
-    result=[]
+    records = (await Users.get_users())["users"]
+    result = {record.id: {"id": record.id, "name": record.name or record.id} for record in records}
     for uid in ids:
-        record=await Users.get_user_by_id(uid)
-        result.append({"id":uid,"name":record.name if record else "Historical account "+uid[:8]})
-    return result
+        if uid not in result:
+            result[uid] = {"id": uid, "name": "Historical account " + uid[:8]}
+    return sorted(result.values(), key=lambda row: (row["name"].casefold(), row["id"]))
