@@ -67,7 +67,7 @@ def backup(source,target):
     if manifest_file(target).exists():raise FileExistsError("manifest already exists")
     info=snapshot(source,target)
     write_manifest(target,info)
-    return info
+    return {"format":1,**info}
 
 def verify(path):
     p=Path(path)

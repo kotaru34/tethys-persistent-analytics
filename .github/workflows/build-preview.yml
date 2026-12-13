@@ -12,6 +12,7 @@ on:
       - 'open_webui_extension/**'
       - 'energy/**'
       - 'patch*.py'
+      - 'tests/compose_activation_smoke.sh'
 permissions:
   contents: read
 jobs:
@@ -31,3 +32,5 @@ jobs:
           docker run --rm --entrypoint python tethys-owui:ci -c 'import starlette, sqlalchemy, anyio; print("runtime dependencies available")'
       - name: Live isolated OWUI acceptance
         run: bash scripts/container-acceptance.sh "$RUNNER_TEMP/tethys-build" tethys-owui:ci
+      - name: Controlled Compose activation rehearsal
+        run: bash tests/compose_activation_smoke.sh tethys-owui:ci

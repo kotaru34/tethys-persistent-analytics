@@ -5,7 +5,7 @@ restore, no blind downgrade, no deletion of Docker volumes or images.
 """
 import argparse,json,subprocess,time,os,fcntl
 from pathlib import Path
-from .sqlite_maintenance import migrate
+from .sqlite_maintenance import migrate, sync
 
 DATA="/app/backend/data"
 UPSTREAM="f8e9e6cef585b4bb83029d717ac4bef47ddb2a28"
@@ -83,6 +83,12 @@ def preflight(base,combined,service,db,revision):
 def activate(base,combined,service,db,backup,revision,timeout):
     state=preflight(base,combined,service,db,revision)
     if backup.exists() or Path(str(backup)+".json").exists():raise FileExistsError("backup destination exists")
+    record=Path(str(backup)+".deployment.json")
+    fd=os.open(record,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    with os.fdopen(fd,"w") as f:
+        json.dump({"format":1,"service":service,"revision":revision,**state},f,indent=2)
+        f.write("\n");f.flush();os.fsync(f.fileno())
+    sync(record)
     # No automatic restore: once a new instance starts, real writes might
     # occur. Failure leaves the service stopped and the snapshot intact.
     run(base+["stop",service])
