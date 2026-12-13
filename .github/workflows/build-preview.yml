@@ -1,0 +1,24 @@
+name: Build Slim candidate
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-preview.yml'
+      - 'scripts/build-preview.sh'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build exact upstream with combined native overlay
+        run: bash scripts/build-preview.sh "$RUNNER_TEMP/tethys-build" tethys-owui:ci
+      - name: Verify installed Python modules
+        run: |
+          docker run --rm --entrypoint python tethys-owui:ci -m compileall -q /app/backend/open_webui/models/tethys_schema_guard.py /app/backend/open_webui/tethys_energy
+          docker run --rm --entrypoint python tethys-owui:ci -c 'import starlette, sqlalchemy, anyio; print("runtime dependencies available")'

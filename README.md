@@ -4,20 +4,21 @@ Native lifetime usage and GPU energy accounting for Open WebUI. Chat deletion mu
 
 **Development preview — not ready for deployment.** Target: Open WebUI v0.14.0. No production data or secrets belong in this repository.
 
-## What's in this repository
+## Development checkpoints
 - CP01: transactional SQLite message-metadata retention and independent generation-event observer.
-- CP02: NVML counter/power sampling, independent minute rollups, request spans, configurable idle baseline, concurrent-account allocation, and native Settings / Usage and Admin / Analytics source overlay using upstream UsageChart.
-- CP03: offline legacy token cutover, separate lifetime chat projection, generation capture and native usage/analytics query overlay. Historical token counts are frozen; new measured generation events do not double count later message updates.
-- No chat text, attachments, tool arguments or tool results are deliberately persisted by these analytics modules.
-- SQLite preview; production DB engine, PostgreSQL support, authenticated reset, full server integration and real GPU acceptance remain pending.
+- CP02: NVML GPU energy sampling, minute rollups, configurable idle baseline, concurrent-account allocation and native energy chart.
+- CP03: offline legacy token cutover, lifetime chat projection and native usage/analytics query overlay without double-counting new message usage.
+- CP04: explicit per-account usage reset with non-resurrection cutoff, temporary message metadata, streaming lifecycle tests, abandoned GPU lease handling, candidate Slim image build and startup schema guard.
+
+No chat text, attachments, tool arguments or tool results are deliberately persisted by these analytics modules. SQLite preview; PostgreSQL, actual full-server and GPU acceptance, additional provider paths and independent GPU statistics reset remain pending.
 
 ## Development tests
 
 ```sh
-python -m pip install 'SQLAlchemy>=2.0,<2.1' aiosqlite
+python -m pip install 'SQLAlchemy>=2.0,<2.1' aiosqlite 'starlette>=0.40,<1' anyio
 python -m unittest discover -s tests -v
 python patch_v2.py /path/to/owui-v0.14.0 /path/to/new-overlay
 PYTHONPATH=. python tests/native_overlay_smoke.py /path/to/new-overlay
 ```
 
-Source overlays refuse unknown upstream file hashes. Never patch a live running container. See [retention design](docs/RETENTION.md), [cutover](docs/CUTOVER.md), [energy design](docs/ENERGY.md) and [energy deployment preview](docs/DEPLOYMENT-ENERGY.md).
+Source overlays refuse unknown upstream file hashes. Never patch a live running container. See [retention](docs/RETENTION.md), [cutover](docs/CUTOVER.md), [reset](docs/RESET.md), [energy](docs/ENERGY.md) and [build](docs/BUILD.md).

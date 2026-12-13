@@ -118,7 +118,7 @@ def compose(checkout,out):
     energy_patch(checkout,out)
     target=out/models;target.mkdir(parents=True,exist_ok=True)
     for f,s in patched.items():(target/f).write_text(s)
-    for f in ("analytics_table","usage_table","usage_queries","generation","capture_adapter","reset","reset_router"):
+    for f in ("analytics_table","usage_table","usage_queries","generation","capture_adapter","reset","reset_router","schema_guard"):
         shutil.copyfile(ROOT/"open_webui_extension"/(f+".py"),target/("tethys_"+f+".py"))
     chat=out/"backend/open_webui/utils/chat.py"
     s=chat.read_text()
@@ -130,6 +130,7 @@ def compose(checkout,out):
     s=main.read_text()
     anchor="app.include_router(tethys_energy_router, prefix='/api/v1/tethys-energy', tags=['tethys-energy'])"
     s=replace_once(s,anchor,anchor+"\nfrom open_webui.models.tethys_reset_router import router as tethys_reset_router\napp.include_router(tethys_reset_router, prefix='/api/v1/tethys-usage', tags=['tethys-usage'])")
+    s=replace_once(s,"async def lifespan(app: FastAPI):\n","async def lifespan(app: FastAPI):\n    from open_webui.models.tethys_schema_guard import require_schema\n    await require_schema()\n")
     compile(s,str(main),"exec");main.write_text(s)
     usage=out/"src/lib/components/chat/Settings/Usage.svelte"
     s=usage.read_text()
