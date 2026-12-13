@@ -115,7 +115,17 @@ def compose(checkout,out):
     patched={"chat_messages.py":patch_messages(src["chat_messages.py"]),
              "chats.py":patch_chats(src["chats.py"])}
     for f,s in patched.items():compile(s,f,"exec")
+    build_version=Path("src/lib/components/common/BuildVersion.svelte")
+    if git_blob((checkout/build_version).read_bytes())!="f2b021d3444eafe6b3fb3827a50b5aec104b1590":
+        raise ValueError("unsupported BuildVersion.svelte")
+    build_info=Path("scripts/build-info.js")
+    if git_blob((checkout/build_info).read_bytes())!="c8b8816d9ef82e1922645d69334176391436a26a":
+        raise ValueError("unsupported build-info.js")
     energy_patch(checkout,out)
+    (out/build_info).parent.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(ROOT/"open_webui_extension/build-info.js",out/build_info)
+    (out/build_version).parent.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(ROOT/"open_webui_extension/BuildVersion.svelte",out/build_version)
     target=out/models;target.mkdir(parents=True,exist_ok=True)
     for f,s in patched.items():(target/f).write_text(s)
     for f in ("analytics_table","usage_table","usage_queries","generation","capture_adapter","reset","reset_router","schema_guard","performance","performance_router"):

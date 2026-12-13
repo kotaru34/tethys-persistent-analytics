@@ -36,7 +36,6 @@
     </label>
     {#if loading}<p class="text-xs text-base-500">Loading accounts…</p>{/if}
     {#if error}<p role="alert" class="text-xs text-base-500">{error}</p>{/if}
-    <p class="mt-2 text-xs text-base-500">This user selection applies to both detailed charts below. The native group filter applies to the native analytics above/below, not these charts. Individual energy excludes idle and is estimated from request attribution.</p>
     <NativeEnergy admin={true} {account}/>
     <NativePerformance admin={true} {account}/>
 </section>
