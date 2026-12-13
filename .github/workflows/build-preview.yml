@@ -7,6 +7,11 @@ on:
       - 'scripts/build-preview.sh'
       - 'scripts/container-acceptance.sh'
       - 'tests/container_acceptance.py'
+      - 'ops/**'
+      - 'deploy/**'
+      - 'open_webui_extension/**'
+      - 'energy/**'
+      - 'patch*.py'
 permissions:
   contents: read
 jobs:

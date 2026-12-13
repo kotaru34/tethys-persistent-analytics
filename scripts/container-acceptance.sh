@@ -53,8 +53,11 @@ PY
 docker stop "$name" >/dev/null
 docker rm "$name" >/dev/null
 # Run cutover inside the image as root, against the disposable volume only.
-docker run --rm --entrypoint python -v "$work/data:/fixture" -v "$root/open_webui_extension:/tmp/open_webui_extension:ro" \
-  -e PYTHONPATH=/tmp "$tag" -m open_webui_extension.cutover /fixture/webui.db --backup /fixture/backup.db --offline-confirmed
+docker run --rm --entrypoint python -v "$work/data:/fixture" -v "$root/open_webui_extension:/tmp/open_webui_extension:ro" -v "$root/ops:/tmp/ops:ro" \
+  -e PYTHONPATH=/tmp "$tag" -m ops.sqlite_maintenance migrate /fixture/webui.db /fixture/backup.db --offline-confirmed
+# Rehearse restore to a separate file; never overwrite the migrated fixture.
+docker run --rm --entrypoint python -v "$work/data:/fixture" -v "$root/open_webui_extension:/tmp/open_webui_extension:ro" -v "$root/ops:/tmp/ops:ro" \
+  -e PYTHONPATH=/tmp "$tag" -m ops.sqlite_maintenance restore /fixture/backup.db /fixture/restored.db
 PYTHONPATH="$root" python - "$work/accounts.json" "$work/data/energy-fixture.db" <<'PY'
 import json,sys
 from datetime import datetime,timezone
