@@ -32,13 +32,24 @@ jobs:
         env:
           TETHYS_DISPOSABLE_PG: 'yes'
         run: PYTHONPATH=. python tests/postgres_smoke.py "$RUNNER_TEMP/combined"
-      - name: Ensure PostgreSQL 16 client
+      - name: Prepare matching PostgreSQL 16 clients from service image
         run: |
-          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
-            sudo apt-get update -qq
-            sudo apt-get install -y postgresql-client-16
-          fi
-          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/pg-bin" "$RUNNER_TEMP/pg-archive-fixture"
+          for cmd in pg_dump pg_restore; do
+            cat > "$RUNNER_TEMP/pg-bin/$cmd" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cmd="$(basename "$0")"
+          exec docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE \
+            -v "$TETHYS_PG_FIXTURE_DIR:$TETHYS_PG_FIXTURE_DIR" \
+            --entrypoint "$cmd" postgres:16 "$@"
+          SH
+            chmod 755 "$RUNNER_TEMP/pg-bin/$cmd"
+          done
+          echo "$RUNNER_TEMP/pg-bin" >> "$GITHUB_PATH"
+          echo "TETHYS_PG_FIXTURE_DIR=$RUNNER_TEMP/pg-archive-fixture" >> "$GITHUB_ENV"
+          echo "TMPDIR=$RUNNER_TEMP/pg-archive-fixture" >> "$GITHUB_ENV"
       - name: Rehearse real PostgreSQL backup and separate restore
         env:
           TETHYS_DISPOSABLE_PG: 'yes'
