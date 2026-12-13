@@ -42,8 +42,12 @@ specified service, creates and verifies the DB snapshot, migrates, recreates
 only that service and requires Docker health. The ingress remains blocked
 until the operator checks actual Usage/Analytics and model inference. This
 tool cannot verify external ingress isolation or absence of other writers.
-Do not use it for docker run or a different database layout. PostgreSQL uses
-the separately documented offline migration and a verified pg_dump restore.
+Do not use it for docker run or a different database layout. PostgreSQL uses ops.pg_maintenance migrate: a verified custom-format archive,
+a real restore into an explicitly named empty scratch database, matching
+chat/message counts, and only then transactional cutover. Supply libpq PG*
+settings privately; never pass a DSN on the command line. The scratch DB
+remains for inspection; the tool never drops it. The restored rehearsal
+skips ownership/ACL changes; the original archive retains them.
 
 ## Rollback
 Never restore an old DB after admitting new writes: this would lose chats

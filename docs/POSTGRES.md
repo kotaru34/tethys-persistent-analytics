@@ -14,3 +14,13 @@ The startup guard checks the expected schema and enabled triggers.
 GPU storage remains a separate local SQLite ledger; this is support for the
 OWUI PostgreSQL database, not distributed GPU collection. A remote PostgreSQL
 energy backend would be a separate feature. No real user database was accessed.
+
+## CP07 guarded backup and migration
+Use `python -m ops.pg_maintenance migrate /private/new-backup.dump --scratch EMPTY_SCRATCH_DB --scratch-confirmed-empty --offline-confirmed`
+with private libpq PG* environment and PostgreSQL client tools of a suitable
+version. Requires a separate precreated empty scratch DB on the same selected
+server. The archive is checked and actually restored before activation; chat
+and message counts must match. This does not verify external attachments or
+all possible PostgreSQL objects, and the operator must stop other writers.
+Never restore a historical archive over the live database. For existing
+installations, the backup contains the analytics tables as well.
