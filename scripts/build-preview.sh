@@ -15,7 +15,28 @@ cp -a "$work/overlay/." "$work/upstream/"
 python3 -m compileall -q "$work/overlay"
 revision="$(git -C "$root" rev-parse HEAD)"
 [[ -z "$(git -C "$root" status --porcelain --untracked-files=normal)" ]] || { echo "Build requires clean repository" >&2; exit 1; }
-docker build --build-arg USE_SLIM=true --build-arg USE_CUDA=false --build-arg USE_OLLAMA=false \
+builder="${TETHYS_BUILDER:-auto}"
+case "$builder" in
+  auto)
+    if [[ "${DOCKER_BUILDKIT:-}" == 0 ]] || ! docker buildx version >/dev/null 2>&1; then
+      builder=legacy
+    else
+      builder=buildkit
+    fi ;;
+  legacy|buildkit) ;;
+  *) echo "Invalid TETHYS_BUILDER" >&2; exit 1 ;;
+esac
+dockerfile="$work/upstream/Dockerfile"
+if [[ "$builder" == legacy ]]; then
+  [[ "$(uname -m)" == x86_64 ]] || { echo "Legacy fallback is native amd64 only" >&2; exit 1; }
+  dockerfile="$work/upstream/Dockerfile.tethys-legacy"
+  python3 "$root/ops/legacy_dockerfile.py" "$work/upstream/Dockerfile" "$dockerfile"
+  export DOCKER_BUILDKIT=0
+else
+  export DOCKER_BUILDKIT=1
+fi
+echo "TETHYS_BUILDER=$builder"
+docker build -f "$dockerfile" --build-arg UID=0 --build-arg GID=0 --build-arg USE_SLIM=true --build-arg USE_CUDA=false --build-arg USE_OLLAMA=false \
   --label "org.opencontainers.image.revision=$revision" \
   --label "org.tethys.openwebui.revision=$upstream" \
   -t "$tag" "$work/upstream"
