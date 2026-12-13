@@ -36,3 +36,21 @@ and database snapshot before cutover. Retain the previous image.
 
 If any critical check fails, keep ingress isolated and preserve the current
 state and backup. Do not blindly restore a historical DB over new writes.
+
+## Standalone Docker (no Compose)
+Use `sudo python3 -m ops.docker_standalone preflight --container open-webui`.
+Reports network mode, published ports, mount destinations, relevant writable
+layer changes, disk availability and configured model IDs (no model params).
+Do not publish the output. The activation helper currently accepts a single
+bridge/default/host network, the standard writable SQLite data mount and the
+pinned upstream image. Unknown networking, anonymous mount differences or
+application layer changes require review before any stop.
+It stages a stopped candidate through the local Docker API, compares effective
+configuration, stops the old container, disables its automatic restart,
+archives the full data volume (tar with ACL/xattr metadata), takes a verified
+SQLite snapshot, migrates, renames and starts the candidate. The original
+container and image remain for recovery. No secrets are written to the
+deployment record. Both ingress and other writers must be isolated by the
+operator. On failure it does not restore an older DB or auto-start the old
+container. Existing analytics installations need an upgrade-specific procedure.
+Do not activate before the standalone Docker CI rehearsal passes.

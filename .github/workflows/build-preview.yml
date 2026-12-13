@@ -13,6 +13,7 @@ on:
       - 'energy/**'
       - 'patch*.py'
       - 'tests/compose_activation_smoke.sh'
+      - 'tests/standalone_activation_smoke.sh'
 permissions:
   contents: read
 jobs:
@@ -34,3 +35,5 @@ jobs:
         run: bash scripts/container-acceptance.sh "$RUNNER_TEMP/tethys-build" tethys-owui:ci
       - name: Controlled Compose activation rehearsal
         run: bash tests/compose_activation_smoke.sh tethys-owui:ci
+      - name: Controlled standalone Docker activation rehearsal
+        run: bash tests/standalone_activation_smoke.sh tethys-owui:ci

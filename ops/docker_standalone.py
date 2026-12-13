@@ -4,7 +4,7 @@ Read-only preflight by default. Activation requires root, an isolated
 maintenance window and a verified local candidate. Never deletes the old
 container or overwrites a database with an old backup.
 """
-import argparse,copy,fcntl,http.client,json,os,re,socket,subprocess,time
+import argparse,copy,fcntl,http.client,json,os,re,socket,subprocess,time,sqlite3,shutil
 from pathlib import Path
 from urllib.parse import quote
 from .sqlite_maintenance import migrate,secure_new,sync,digest,write_manifest
@@ -168,6 +168,25 @@ def activate(name,image,revision,energy_dir,models,usage_models,backup_dir,timeo
             except Exception:pass
         raise RuntimeError("activation failed; inspect retained containers and backup; no automatic restore") from None
 
+def local_details(report):
+    data=report.get("data_mount")
+    if not data:return {}
+    path=Path(data[1])/"webui.db"
+    result={"sqlite_readable":False,"models":[]}
+    try:
+        # Read-only SQLite connection; do not dump model params or meta.
+        with sqlite3.connect(path.resolve(strict=True).as_uri()+"?mode=ro",uri=True,timeout=5) as db:
+            cols={r[1] for r in db.execute("PRAGMA table_info(model)")}
+            if {"id","base_model_id"}<=cols:
+                result["models"]=[{"id":r[0],"base_model_id":r[1]} for r in db.execute("SELECT id,base_model_id FROM model ORDER BY id")]
+            result["sqlite_readable"]=True
+            result["sqlite_bytes"]=path.stat().st_size
+    except (OSError,sqlite3.Error):pass
+    for target,label in [(data[1],"data_filesystem"),("/var/lib/docker","docker_filesystem"),("/","root_filesystem")]:
+        try:result[label+"_free_bytes"]=shutil.disk_usage(target).free
+        except OSError:pass
+    return result
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("action",choices=("preflight","activate"));p.add_argument("--container",default="open-webui")
@@ -179,6 +198,7 @@ def main():
     if a.action=="preflight":
         c=inspect("container",a.container)
         r=inventory(c,run(["docker","diff",c["Id"]],True).splitlines())
+        r["local"]=local_details(r)
         print(json.dumps(r,indent=2));return
     if not a.maintenance_confirmed or not all((a.image,a.revision,a.energy_dir,a.models_file,a.backup_dir)):
         p.error("explicit maintenance confirmation and all activation parameters required")
