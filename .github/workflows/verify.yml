@@ -1,0 +1,25 @@
+name: Verify preview
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'SQLAlchemy>=2.0,<2.1'
+      - run: python -m unittest discover -s tests -v
+      - name: Fetch exact upstream tag, validate and compile overlays
+        run: |
+          git clone --depth=1 --branch v0.14.0 https://github.com/open-webui/open-webui.git "$RUNNER_TEMP/owui"
+          python patch_source.py "$RUNNER_TEMP/owui" --output "$RUNNER_TEMP/retention"
+          python -m energy.patch_native "$RUNNER_TEMP/owui" "$RUNNER_TEMP/energy"
+          python -m compileall -q "$RUNNER_TEMP/retention" "$RUNNER_TEMP/energy"
+      - name: Verify combined overlay composition
+        run: |
+          cp -a "$RUNNER_TEMP/retention/." "$RUNNER_TEMP/owui/"
+          cp -a "$RUNNER_TEMP/energy/." "$RUNNER_TEMP/owui/"
+          python -m compileall -q "$RUNNER_TEMP/owui/backend/open_webui/tethys_energy"
